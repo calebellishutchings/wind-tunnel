@@ -91,10 +91,7 @@ export function StingPage({
   }
   return (
     <>
-      <Panel
-        title="Sting measurements"
-        subtitle="Live bridge readings · normal and axial force"
-      >
+      <Panel title="Sting measurements" subtitle="Live bridge readings · normal and axial force">
         <p className="help-text">
           The installation LabVIEW VI uses Normal = Bridge 2 and Axial = Bridge 3; its user manual
           reverses these labels. Select the actual wiring below and verify with a known directional
