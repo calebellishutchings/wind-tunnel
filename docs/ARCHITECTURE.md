@@ -1,4 +1,4 @@
-# Architecture — browser v0.8.0
+# Architecture — browser v0.8.1
 
 `src/browser/runtime.ts` creates one `TunnelService`, recorder, calibration store and pair of serial transports outside React's component lifecycle. It supplies the same typed `window.tunnel` boundary used by the instrument views. There is no Electron preload, IPC, Node runtime, local server or generic serial-write API in the deployed application.
 
@@ -28,6 +28,8 @@ Fan output retains its exact acknowledgment requirement, initial zero, 0–3000 
 Pitot retains its independent Marlin machine/UUID/emergency-parser checks, runtime settings verification, explicit X-then-Y homing, holding torque, conservative 360-mm bounds, end-zone motion planning, M400/M114 completion and fixed deadlines. No raw G-code, EEPROM write, firmware upload, Z move, automatic reset/resume or encoder claim is exposed. Previously authorized single-controller discovery can connect/home at page startup; first access requires the browser chooser.
 
 ## Disconnect and page lifecycle
+
+The commissioned observations and knots are bundled from `src/config/wind-speed.json`. `PersistentWindProfileStore` prefers them over incomplete/stale/corrupt local data and supports a newer explicitly completed local recalibration. The fit is pinned by `fitPass`; later verification records errors without changing it. The fixed map remains available after clearing local storage and ordinary temperature changes. The commissioned minimum is 4 mph, with 0 reserved for Stop. Future verification skips the unsupported 2 mph target while preserving the historical zero readings. Runtime fan commands in both modes are capped at 59%.
 
 `WindCalibration` owns the timed, constant-output experiments outside React. It uses the existing service action queue and DAC acknowledgment path. Six coarse points yield an upper-endpoint-constrained least-squares line. A verification pass freezes its preceding curve while testing every 2 mph. Once complete, measured speed-versus-output points define local linear corrections; sample-weighted isotonic pooling removes small reversals before the monotone curve is inverted for an mph request. Zero mph always maps to zero output, and measured range/59% limits prohibit extrapolation.
 

@@ -62,6 +62,14 @@ export class Recorder {
   measurement(measurement: Measurement): void {
     if (this.append({ type: 'measurement', mode: this.mode, ...measurement })) this.rows++
   }
+  /** Pace offline replay by actual file completion rather than a fixed timer. */
+  async drain(): Promise<void> {
+    const stream = this.stream
+    if (!stream) return
+    await new Promise<void>((resolve, reject) => {
+      stream.write('', (error) => (error ? reject(error) : resolve()))
+    })
+  }
   async stop(): Promise<void> {
     if (this.closing) return this.closing
     const stream = this.stream

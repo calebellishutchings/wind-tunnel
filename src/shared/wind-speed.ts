@@ -22,9 +22,12 @@ export interface WindProfile {
   channelId: string
   context: string
   maxPercent: number
+  minMph?: 0 | 4
   averagingSeconds: number
   coarse: WindPoint[]
   passes: { at: string; points: WindPoint[]; maximumErrorMph: number }[]
+  fitPass?: number
+  extra?: WindPoint[]
   curve: WindCurve | null
 }
 export interface WindSpeedState {
@@ -53,4 +56,12 @@ export type WindSpeedAction =
 export interface WindProfileStore {
   load(): Promise<WindProfile | null>
   save(profile: WindProfile): Promise<void>
+}
+
+export function windPassTotal(pass: WindProfile['passes'][number], minimum = 0): number {
+  const first = pass.points[1]?.targetMph
+  return first === 4 || (first === undefined && minimum === 4) ? 35 : 36
+}
+export function windPassComplete(pass: WindProfile['passes'][number]): boolean {
+  return pass.points.length === windPassTotal(pass) && pass.points.at(-1)?.targetMph === 70
 }

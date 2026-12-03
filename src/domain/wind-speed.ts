@@ -4,18 +4,37 @@ import { CHANNELS } from '../shared/model'
 import {
   WIND_SWEEP_LIMIT_PERCENT,
   WIND_TARGET_MAX_MPH,
+  windPassComplete,
   type WindCurve,
   type WindPoint,
   type WindProfile,
 } from '../shared/wind-speed'
 
-export function windContext(snapshot: Snapshot, channelId: string): string {
+type WindConditions = Pick<Snapshot, 'calibrations' | 'roomTemperatureC'>
+export function windContext(snapshot: WindConditions, channelId: string): string {
   return JSON.stringify({
     channelId,
     pressure: snapshot.calibrations[channelId] ?? null,
     atmosphere: snapshot.calibrations.abs_pressure ?? null,
     temperatureC: snapshot.roomTemperatureC,
   })
+}
+
+/** Room temperature is capture metadata; ordinary changes do not invalidate a fixed fan map. */
+export function windProfileCompatible(profile: WindProfile, snapshot: WindConditions): boolean {
+  try {
+    const prior = JSON.parse(profile.context)
+    const current = JSON.parse(windContext(snapshot, profile.channelId))
+    const stable = (value: typeof prior) =>
+      JSON.stringify({
+        channelId: value.channelId,
+        pressure: value.pressure,
+        atmosphere: value.atmosphere,
+      })
+    return stable(prior) === stable(current)
+  } catch {
+    return false
+  }
 }
 
 /** Fit a straight line first; subsequent measured passes add local, monotone linear corrections. */
@@ -95,6 +114,8 @@ export function percentForMph(profile: WindProfile | null, mph: number): number 
   if (!Number.isFinite(mph) || mph < 0 || mph > WIND_TARGET_MAX_MPH)
     throw Error('Choose a speed from 0 to 70 mph')
   if (mph === 0) return 0
+  if (profile?.minMph && mph < profile.minMph)
+    throw Error(`Lowest commissioned running target is ${profile.minMph} mph; choose 0 mph to stop`)
   const curve = profile?.curve
   if (!profile || !curve || profile.coarse.length !== 6)
     throw Error('Run the measured wind-speed calibration before using mph control')
@@ -134,6 +155,7 @@ const profileSchema = z
     channelId: z.string().refine((id) => CHANNELS.some((c) => c.id === id && c.unit === 'Pa')),
     context: z.string().max(20000),
     maxPercent: z.literal(WIND_SWEEP_LIMIT_PERCENT),
+    minMph: z.union([z.literal(0), z.literal(4)]).optional(),
     averagingSeconds: z.union([z.literal(5), z.literal(8), z.literal(10)]),
     coarse: z.array(pointSchema).max(6),
     passes: z
@@ -147,6 +169,8 @@ const profileSchema = z
           .strict(),
       )
       .max(4),
+    fitPass: finite.int().min(0).max(3).optional(),
+    extra: z.array(pointSchema).max(32).optional(),
     curve: z.unknown(),
   })
   .strict()
@@ -163,12 +187,24 @@ export function parseWindProfile(input: unknown): WindProfile {
   )
     throw Error('Coarse points must follow the six configured outputs')
   for (const pass of parsed.passes)
-    if (pass.points.some((p, i) => p.targetMph !== i * 2))
+    if (
+      pass.points.some(
+        (p, i) =>
+          p.targetMph !==
+          (i > 0 && pass.points[1]?.targetMph === 4 && parsed.minMph === 4 ? (i + 1) * 2 : i * 2),
+      )
+    )
       throw Error('Verification points must follow the 2 mph grid')
-  const completed = parsed.passes.filter((p) => p.points.length === 36)
+  const completed = parsed.passes.filter(windPassComplete)
+  const fitted = parsed.fitPass === undefined ? completed.at(-1) : parsed.passes[parsed.fitPass]
+  if (parsed.fitPass !== undefined && (!fitted || !windPassComplete(fitted)))
+    throw Error('The fixed mapping must refer to a complete measured pass')
   const curve =
     coarse.length === 6
-      ? fitWindCurve([...coarse, ...(completed.at(-1)?.points ?? [])], completed.length > 0)
+      ? fitWindCurve(
+          [...coarse, ...(fitted?.points ?? []), ...(parsed.extra ?? [])],
+          !!fitted || !!parsed.extra?.length,
+        )
       : null
   return { ...parsed, curve }
 }

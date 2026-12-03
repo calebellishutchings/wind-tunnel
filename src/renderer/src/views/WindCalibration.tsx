@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Result, Snapshot } from '../../../shared/model'
 import { CHANNELS } from '../../../shared/model'
-import { windContext } from '../../../domain/wind-speed'
+import { windProfileCompatible } from '../../../domain/wind-speed'
 import { Panel } from '../components/ui'
+import publishedWindProfile from '../../../config/wind-speed.json'
+import { windPassTotal } from '../../../shared/wind-speed'
 
 export function WindCalibrationPanel({
   snapshot: s,
@@ -28,9 +30,16 @@ export function WindCalibrationPanel({
     s.fan.status === 'confirmed' &&
     !s.emergencyStopped &&
     !s.disconnecting
-  const compatible =
-    profile && profile.channelId === channelId && profile.context === windContext(s, channelId)
+  const compatible = profile && profile.channelId === channelId && windProfileCompatible(profile, s)
   const lastPass = profile?.passes.at(-1)
+  const supported =
+    lastPass?.points.filter(
+      (p) => p.targetMph === 0 || (p.targetMph ?? 0) >= (profile?.minMph ?? 0),
+    ) ?? []
+  const supportedError = Math.max(
+    0,
+    ...supported.map((p) => Math.abs(p.meanMph - (p.targetMph ?? 0))),
+  )
   const rows = lastPass?.points.length ? lastPass.points : (profile?.coarse ?? [])
   return (
     <Panel
@@ -42,17 +51,24 @@ export function WindCalibrationPanel({
         open={expanded}
         onToggle={(e) => setExpanded(e.currentTarget.open)}
       >
+        {publishedWindProfile !== null && (
+          <p className="help-text">
+            The commissioned curve is included with this website and survives page reloads, cleared
+            site data and new browser profiles. No routine recalibration is needed. Rerun these
+            tests only after a hardware/tunnel change or consistent measured drift.
+          </p>
+        )}
         <summary>
           {profile?.curve
-            ? `${profile.curve.knots.length ? 'Refined' : 'Coarse linear'} mapping · 0–${profile.curve.maxMph.toFixed(1)} mph · ${profile.channelId}`
+            ? `${profile.fitPass !== undefined ? 'Fixed measured' : 'Coarse linear'} mapping · ${profile.minMph ?? 0}–${profile.curve.maxMph.toFixed(1)} mph + Stop · ${profile.channelId}`
             : 'Set up the coarse and 2 mph calibration sweeps'}
         </summary>
         <p className="help-text">
           Keep the Pitot at a fixed reference position and the tunnel configuration unchanged. The
-          coarse sweep tests 0, 11.8, 23.6, 35.4, 47.2 and 59% output. Then test 0–70 mph in 2 mph
-          steps using that fit. Each point settles for 5 seconds and averages fresh readings for the
-          selected time; drifting windows repeat up to three times. Completion or interruption
-          requests fan zero.
+          coarse sweep tests 0, 11.8, 23.6, 35.4, 47.2 and 59% output. Then test the supported range
+          in 2 mph steps using that fit. Each point settles for 5 seconds and averages fresh
+          readings for the selected time; drifting windows repeat up to three times. Completion or
+          interruption requests fan zero.
         </p>
         <div className="mapping-fields">
           <label className="field">
@@ -159,13 +175,22 @@ export function WindCalibrationPanel({
             {profile.curve.knots.length > 0 &&
               ' Local linear corrections use the measured 2 mph checks.'}
             {lastPass &&
-              ` Latest pass: ${lastPass.points.length}/36 points; maximum measured target error ${lastPass.maximumErrorMph.toFixed(2)} mph. The corrected curve can be tested with another pass.`}
+              ` Latest pass: ${lastPass.points.length}/${windPassTotal(lastPass, profile.minMph ?? 0)} points; maximum supported-range error ${supportedError.toFixed(2)} mph. Verification leaves the fixed mapping unchanged.`}
+            {profile.fitPass !== undefined && ` Fixed fit uses pass ${profile.fitPass + 1}.`}
+            {!!profile.extra?.length &&
+              ` ${profile.extra.length} extra measured points characterize the low-speed bend.`}
           </p>
         )}
         {profile && !compatible && (
           <p className="help-text">
-            This saved mapping uses another reference, pressure calibration or room temperature.
-            Select its reference or collect a new mapping.
+            This saved mapping uses another reference or pressure calibration. Select its reference
+            or collect a new mapping.
+          </p>
+        )}
+        {profile?.minMph === 4 && (
+          <p className="help-text">
+            Commissioned running range: 4–70 mph. Use 0 mph to stop. The 2 mph tests read zero, so
+            lower running targets are unavailable.
           </p>
         )}
         {rows.length > 0 && (

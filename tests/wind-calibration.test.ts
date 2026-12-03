@@ -156,6 +156,10 @@ it('measures six held outputs, then all 36 fixed 2 mph targets, refines and pers
       Math.abs(actual(percentForMph(p, (i + 1) * 2)) - (i + 1) * 2),
     ).reduce((a, b) => a + b, 0)
   expect(error(final.profile!)).toBeLessThan(error(rough))
+  await f.controller.start({ ...coarse, phase: 'verify' })
+  await vi.advanceTimersByTimeAsync(469000)
+  expect(f.controller.snapshot().profile?.curve).toEqual(final.profile?.curve)
+  expect(f.controller.snapshot().message).toContain('mapping is unchanged')
   for (let i = 0; i < 4; i++) {
     await f.controller.start({ ...coarse, phase: 'verify' })
     await f.controller.cancel()

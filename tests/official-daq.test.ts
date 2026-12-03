@@ -66,8 +66,9 @@ describe('official board capture (offline; no serial devices opened)', () => {
       },
       async close() {},
     }
+    const recorder = new Recorder()
     const service = new TunnelService(new SettingsStore(join(directory, 'hardware.json')), {
-      recorder: new Recorder(),
+      recorder,
       transportFactory: () => transport,
       commandSpacingMs: 0,
       fanAckTimeoutMs: 30,
@@ -82,8 +83,8 @@ describe('official board capture (offline; no serial devices opened)', () => {
       )
       for (const chunk of chunks) {
         events.data(chunk)
-        // Let real file I/O drain; a whole 20-second stream must not arrive in one synchronous burst.
-        await new Promise((resolve) => setTimeout(resolve, 5))
+        // Offline replay can outrun a disk even though the real 20-second stream does not.
+        await recorder.drain()
       }
       const snapshot = service.snapshot()
       expect(snapshot.frameCount).toBe(834)

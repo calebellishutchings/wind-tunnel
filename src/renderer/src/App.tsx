@@ -250,7 +250,7 @@ export function App() {
             {s.daq.path ?? 'Select a board in Hardware'} · {s.daq.state}
           </p>
           <div className="version">
-            WEB APP <span>v0.8.0</span>
+            WEB APP <span>v0.8.1</span>
           </div>
         </div>
       </aside>

@@ -1,9 +1,15 @@
 import { snapshotAirspeed, speedIn } from '../domain/measurements'
-import { fitWindCurve, percentForMph, windContext } from '../domain/wind-speed'
+import {
+  fitWindCurve,
+  percentForMph,
+  windContext,
+  windProfileCompatible,
+} from '../domain/wind-speed'
 import type { Snapshot } from '../shared/model'
 import { CHANNELS } from '../shared/model'
 import {
   WIND_SWEEP_LIMIT_PERCENT,
+  windPassComplete,
   type WindPoint,
   type WindProfile,
   type WindProfileStore,
@@ -108,6 +114,7 @@ export class WindCalibration {
         channelId: options.channelId,
         context,
         maxPercent: WIND_SWEEP_LIMIT_PERCENT,
+        minMph: this.state.profile?.minMph ?? 0,
         averagingSeconds: options.averagingSeconds,
         coarse: [],
         passes: [],
@@ -118,7 +125,7 @@ export class WindCalibration {
       if (
         !old?.curve ||
         old.coarse.length !== 6 ||
-        old.context !== context ||
+        !windProfileCompatible(old, s) ||
         old.channelId !== options.channelId
       )
         throw Error('Collect the coarse mapping with this reference and calibration first')
@@ -127,8 +134,17 @@ export class WindCalibration {
           `The 59% sweep reached a usable ${old.curve.maxMph.toFixed(1)} mph. It cannot verify 70 mph without extrapolation`,
         )
       profile = structuredClone(old)
+      profile.context = context
       profile.averagingSeconds = options.averagingSeconds
-      profile.passes = profile.passes.filter((pass) => pass.points.length === 36).slice(-3)
+      const fitted =
+        profile.fitPass === undefined
+          ? profile.curve?.knots.length
+            ? profile.passes.filter(windPassComplete).at(-1)
+            : undefined
+          : profile.passes[profile.fitPass]
+      const recent = profile.passes.filter((pass) => windPassComplete(pass) && pass !== fitted)
+      profile.passes = fitted ? [fitted, ...recent.slice(-2)] : recent.slice(-3)
+      profile.fitPass = fitted ? 0 : undefined
       profile.passes.push({ at: new Date().toISOString(), points: [], maximumErrorMph: 0 })
     }
     const token = ++this.generation
@@ -138,7 +154,7 @@ export class WindCalibration {
       active: true,
       phase: options.phase,
       stage: 'applying',
-      totalPoints: options.phase === 'rough' ? 6 : 36,
+      totalPoints: options.phase === 'rough' ? 6 : profile.minMph === 4 ? 35 : 36,
       message: 'Starting measured calibration sweep.',
     }
     try {
@@ -193,7 +209,8 @@ export class WindCalibration {
       for (let i = 0; i < this.state.totalPoints; i++) {
         this.current(token)
         this.ready(profile.channelId, profile.context)
-        const targetMph = this.state.phase === 'rough' ? null : i * 2
+        const targetMph =
+          this.state.phase === 'rough' ? null : i > 0 && profile.minMph === 4 ? (i + 1) * 2 : i * 2
         const percent =
           targetMph === null ? (WIND_SWEEP_LIMIT_PERCENT * i) / 5 : percentForMph(prior, targetMph)
         this.state = {
@@ -226,11 +243,16 @@ export class WindCalibration {
           pass.points.push(point)
           pass.maximumErrorMph = Math.max(pass.maximumErrorMph, Math.abs(point.meanMph - targetMph))
         }
-        if (i + 1 === this.state.totalPoints)
+        if (
+          i + 1 === this.state.totalPoints &&
+          (targetMph === null || next.fitPass === undefined)
+        ) {
           next.curve = fitWindCurve(
             [...next.coarse, ...(targetMph === null ? [] : next.passes.at(-1)!.points)],
             targetMph !== null,
           )
+          if (targetMph !== null) next.fitPass = next.passes.length - 1
+        }
         await this.io.store.save(structuredClone(next))
         this.current(token)
         profile = next
@@ -258,7 +280,9 @@ export class WindCalibration {
       ? String(failure)
       : this.state.phase === 'rough'
         ? 'Coarse linear mapping saved. Run the 2 mph verification sweep next.'
-        : 'All 36 checks saved; mapping refined using their averaged readings. Repeat verification to assess the corrected curve.'
+        : prior.fitPass === undefined
+          ? `All ${this.state.totalPoints} checks saved; measured corrections fitted and fixed. Later verification will leave this mapping unchanged.`
+          : `All ${this.state.totalPoints} checks saved; the fixed wind-speed mapping is unchanged.`
     this.io.log(this.state.message)
   }
   private check(token: number, profile: WindProfile, pitotPosition: string): Snapshot {

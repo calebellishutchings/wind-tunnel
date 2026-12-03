@@ -3,7 +3,8 @@ import type { Action, Snapshot, Result } from '../../../shared/model'
 import { fanMillivolts } from '../../../domain/fan'
 import { Panel } from '../components/ui'
 import { PITOT_LIMITS_MM, type PitotAction } from '../../../shared/pitot'
-import { percentForMph, windContext } from '../../../domain/wind-speed'
+import { percentForMph, windProfileCompatible } from '../../../domain/wind-speed'
+import { WIND_SWEEP_LIMIT_PERCENT } from '../../../shared/wind-speed'
 
 export function SpeedDial({
   settings,
@@ -21,7 +22,7 @@ export function SpeedDial({
   run: <T>(operation: () => Promise<Result<T>>, success?: string) => Promise<T | undefined>
 }) {
   const mphMode = settings.fanMode === 'mph'
-  const max = mphMode ? 70 : 100
+  const max = mphMode ? 70 : WIND_SWEEP_LIMIT_PERCENT
   const value = mphMode ? settings.requestedMph : settings.requestedPercent
   const unit = mphMode ? 'mph' : '%'
   const change = (n: number) =>
@@ -31,10 +32,8 @@ export function SpeedDial({
   let mappingError = ''
   if (mphMode) {
     try {
-      if (value > 0 && (!profile || profile.context !== windContext(snapshot, profile.channelId)))
-        throw Error(
-          'Collect a wind-speed mapping with the current pressure calibration and temperature.',
-        )
+      if (value > 0 && (!profile || !windProfileCompatible(profile, snapshot)))
+        throw Error('A wind-speed mapping compatible with the pressure calibration is required.')
       mappedPercent = percentForMph(profile, value)
     } catch (error) {
       mappingError = error instanceof Error ? error.message : String(error)
@@ -64,8 +63,8 @@ export function SpeedDial({
       title="Wind speed control"
       subtitle={
         mphMode
-          ? 'Measured feed-forward mapping · 0–70 mph'
-          : 'Manual backup · 0–100% = 0–3.000 V DAC'
+          ? `Fixed measured mapping · ${profile?.minMph ?? 0}–70 mph · 0 = Stop`
+          : 'Manual backup · 0–59% = 0–1.770 V DAC'
       }
     >
       <button
@@ -195,10 +194,10 @@ export function SpeedDial({
       <p className="help-text">
         {mphMode
           ? 'The target selects a fixed output from averaged calibration measurements. Actual wind speed remains visible above; there is no PID or continuous speed correction.'
-          : 'Manual percentage bypasses the wind-speed mapping. Voltage is before the amplifier; 100% is nominally 9 V at the VFD input.'}
+          : 'Manual percentage bypasses the wind-speed mapping. Output is capped at 59% (1.770 V DAC before the amplifier).'}
       </p>
       <p className="help-text">
-        MPH calibration is capped at 59% output. Use the VFD’s normal Run/Stop controls.
+        Fan output is capped at 59% in both modes. Use the VFD’s normal Run/Stop controls.
       </p>
     </Panel>
   )

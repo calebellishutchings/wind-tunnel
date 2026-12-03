@@ -3,7 +3,7 @@ import { connectDaq, fixtureBrowser } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
   await fixtureBrowser(page)
-  await page.clock.install({ time: new Date('2026-12-03T18:00:00Z') })
+  await page.clock.install({ time: new Date('2030-01-01T18:00:00Z') })
   await page.goto('./')
   await expect(
     page.getByRole('heading', { name: 'Wind tunnel control', exact: true }),
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   })
   await connectDaq(page)
   await page.getByRole('button', { name: 'Main', exact: true }).click()
-  await page.clock.pauseAt(new Date('2026-12-03T18:00:10Z'))
+  await page.clock.pauseAt(new Date('2030-01-01T18:00:10Z'))
   await page.clock.runFor(500)
 })
 
@@ -22,8 +22,15 @@ test('coarse and 2 mph sweeps save measured corrections; mph apply is one comman
 }) => {
   test.setTimeout(240000)
   await page.getByLabel('Wind speed value', { exact: true }).fill('20')
-  await expect(page.getByRole('button', { name: 'Apply 20.0 mph', exact: true })).toBeDisabled()
-  await page.getByText('Set up the coarse and 2 mph calibration sweeps', { exact: true }).click()
+  const beforeLimit = await page.evaluate(() => window.fixture.writes.length)
+  const blocked = await page.evaluate(() => window.tunnel.act({ type: 'fan-output', percent: 60 }))
+  expect(blocked.ok).toBe(false)
+  expect(await page.evaluate(() => window.fixture.writes.length)).toBe(beforeLimit)
+  await expect(page.getByRole('button', { name: 'Apply 20.0 mph', exact: true })).toBeEnabled()
+  await page.getByLabel('Wind speed value', { exact: true }).fill('2')
+  await expect(page.getByRole('button', { name: 'Apply 2.0 mph', exact: true })).toBeDisabled()
+  await page.getByLabel('Wind speed value', { exact: true }).fill('20')
+  await page.locator('.wind-calibration summary').click()
   await page.getByRole('button', { name: 'Start coarse sweep (max 59%)', exact: true }).click()
   await page.clock.runFor(81000)
   const rough = await page.evaluate(() => window.tunnel.snapshot().then((s) => s.windSpeed))
@@ -35,9 +42,10 @@ test('coarse and 2 mph sweeps save measured corrections; mph apply is one comman
   await page.clock.runFor(480000)
   const refined = await page.evaluate(() => window.tunnel.snapshot().then((s) => s.windSpeed))
   expect(refined?.stage, refined?.message).toBe('complete')
-  expect(refined?.profile?.passes[0]?.points.map((p) => p.targetMph)).toEqual(
-    Array.from({ length: 36 }, (_, i) => i * 2),
-  )
+  expect(refined?.profile?.passes[0]?.points.map((p) => p.targetMph)).toEqual([
+    0,
+    ...Array.from({ length: 34 }, (_, i) => 4 + i * 2),
+  ])
   expect(refined?.profile?.curve?.knots.length).toBeGreaterThan(30)
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.clock.runFor(100)
@@ -62,14 +70,14 @@ test('coarse and 2 mph sweeps save measured corrections; mph apply is one comman
   const restored = await page.evaluate(() =>
     window.tunnel.snapshot().then((s) => s.windSpeed?.profile),
   )
-  expect(restored?.passes[0]?.points).toHaveLength(36)
+  expect(restored?.passes[0]?.points).toHaveLength(35)
   expect(restored?.curve?.knots.length).toBeGreaterThan(30)
 })
 
 test('Disconnect cancels a sweep and no subsequent output can escape the stopped run', async ({
   page,
 }) => {
-  await page.getByText('Set up the coarse and 2 mph calibration sweeps', { exact: true }).click()
+  await page.locator('.wind-calibration summary').click()
   await page.getByRole('button', { name: 'Start coarse sweep (max 59%)', exact: true }).click()
   await page.clock.runFor(14500)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()

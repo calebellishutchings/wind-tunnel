@@ -1,6 +1,14 @@
 # Validation record
 
-## Current release: measured wind control v0.8.0 — December 3, 2026
+## Current release: commissioned fixed curve v0.8.1 — December 3, 2026
+
+The real DAQ completed a six-point coarse sweep and two complete 0–70 mph passes at 2 mph intervals using Pitot press1 and 8-second averages. Stop and 4–70 mph confirmation errors were 0.204 mph RMS and 0.646 mph maximum. The 2 mph requests read zero and are marked unsupported. Both raw captures independently confirm the 59% DAC ceiling, final zero acknowledgment and acquisition stop. Full evidence, averaged data and raw-log hashes are in [the commissioning record](WIND-SPEED-2026-12-03.md).
+
+The fixed curve is bundled with the site, survives cleared/new browser storage, retains local nonlinear corrections and does not refit on verification or normal temperature changes. The minimum running target is 4 mph, with 0 for Stop; both mph and percentage modes enforce the 59% cap. Regression coverage includes published/local profile selection, malformed storage, fixed-fit retention, pressure-calibration compatibility and the supported verification grid.
+
+TypeScript, formatting, the production build, **101 offline tests in 15 files** and **11 headless Edge browser workflows** pass. Browser tests use fixture devices and include fresh-profile published values, low-target/output-cap rejection, a complete supported-range recalibration, local persistence/export and Disconnect cancellation. The saved-byte recording replay now waits for its test adapter's file writes rather than relying on a five-millisecond timer; the recorder's backpressure guard remains intact.
+
+## Previous release: measured wind control v0.8.0 — December 3, 2026
 
 Main defaults to mph with a percentage backup switch. The browser collects six coarse output points through 59%, followed by 36 verification targets at 2 mph intervals, with 5–10 second constant-output averaging windows. It fits a constrained initial line and then monotone local linear corrections. Profiles persist/export/import as averaged observations; imported coefficients are rebuilt. There is no PID controller, generated production mapping, extrapolation or automatic sweep resumption.
 

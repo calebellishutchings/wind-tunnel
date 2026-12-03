@@ -1,0 +1,977 @@
+{
+  "schemaVersion": 1,
+  "channelId": "press1",
+  "context": "{\"channelId\":\"press1\",\"pressure\":null,\"atmosphere\":null,\"temperatureC\":22}",
+  "maxPercent": 59,
+  "averagingSeconds": 8,
+  "coarse": [
+    {
+      "percent": 0,
+      "targetMph": null,
+      "meanMph": 0,
+      "standardDeviationMph": 0,
+      "driftMph": 0,
+      "samples": 67,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:19:42.428Z"
+    },
+    {
+      "percent": 11.8,
+      "targetMph": null,
+      "meanMph": 10.975888632574787,
+      "standardDeviationMph": 0.13514956183250254,
+      "driftMph": 0.1113043042144799,
+      "samples": 66,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:19:55.542Z"
+    },
+    {
+      "percent": 23.6,
+      "targetMph": null,
+      "meanMph": 28.11759160937724,
+      "standardDeviationMph": 0.14364471709177606,
+      "driftMph": -0.10294530169237248,
+      "samples": 67,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:20:08.703Z"
+    },
+    {
+      "percent": 35.4,
+      "targetMph": null,
+      "meanMph": 42.72406491763862,
+      "standardDeviationMph": 0.1712226692459143,
+      "driftMph": 0.010624201249243015,
+      "samples": 68,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:20:21.913Z"
+    },
+    {
+      "percent": 47.2,
+      "targetMph": null,
+      "meanMph": 57.36451153918989,
+      "standardDeviationMph": 0.3844998656197602,
+      "driftMph": -0.009992342510031449,
+      "samples": 67,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:20:35.004Z"
+    },
+    {
+      "percent": 59,
+      "targetMph": null,
+      "meanMph": 71.73016805391752,
+      "standardDeviationMph": 0.49651587191904767,
+      "driftMph": 0.09154136250980116,
+      "samples": 67,
+      "durationSeconds": 8,
+      "at": "2026-12-03T20:20:48.101Z"
+    }
+  ],
+  "passes": [
+    {
+      "at": "2026-12-03T20:20:48.780Z",
+      "points": [
+        {
+          "percent": 0,
+          "targetMph": 0,
+          "meanMph": 0,
+          "standardDeviationMph": 0,
+          "driftMph": 0,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:21:15.054Z"
+        },
+        {
+          "percent": 2.7666666666666666,
+          "targetMph": 2,
+          "meanMph": 0,
+          "standardDeviationMph": 0,
+          "driftMph": 0,
+          "samples": 66,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:21:28.120Z"
+        },
+        {
+          "percent": 4.4,
+          "targetMph": 4,
+          "meanMph": 0,
+          "standardDeviationMph": 0,
+          "driftMph": 0,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:21:41.228Z"
+        },
+        {
+          "percent": 6,
+          "targetMph": 6,
+          "meanMph": 3.6880176375779956,
+          "standardDeviationMph": 0.10234890482497018,
+          "driftMph": -0.023882538573554157,
+          "samples": 66,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:21:54.312Z"
+        },
+        {
+          "percent": 7.6,
+          "targetMph": 8,
+          "meanMph": 6.169787414888155,
+          "standardDeviationMph": 0.0613616664065561,
+          "driftMph": -0.006292835846784861,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:22:07.417Z"
+        },
+        {
+          "percent": 9.233333333333333,
+          "targetMph": 10,
+          "meanMph": 8.27777774990106,
+          "standardDeviationMph": 0.11845305325191474,
+          "driftMph": 0.1719296084945725,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:22:20.572Z"
+        },
+        {
+          "percent": 10.833333333333334,
+          "targetMph": 12,
+          "meanMph": 10.18013666251896,
+          "standardDeviationMph": 0.07860382409208938,
+          "driftMph": -0.073129771441101,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:22:33.692Z"
+        },
+        {
+          "percent": 12.466666666666667,
+          "targetMph": 14,
+          "meanMph": 11.930228342110864,
+          "standardDeviationMph": 0.2413783052809586,
+          "driftMph": 0.3976299053268324,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:22:46.847Z"
+        },
+        {
+          "percent": 14.066666666666666,
+          "targetMph": 16,
+          "meanMph": 14.69126371217649,
+          "standardDeviationMph": 0.133950519269597,
+          "driftMph": 0.19870448885171044,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:22:59.936Z"
+        },
+        {
+          "percent": 15.666666666666666,
+          "targetMph": 18,
+          "meanMph": 17.136831976910813,
+          "standardDeviationMph": 0.2104745703622319,
+          "driftMph": 0.3383919440016747,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:23:13.056Z"
+        },
+        {
+          "percent": 17.3,
+          "targetMph": 20,
+          "meanMph": 19.629451558470535,
+          "standardDeviationMph": 0.12850172097845103,
+          "driftMph": 0.11260658569901594,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:23:26.134Z"
+        },
+        {
+          "percent": 18.9,
+          "targetMph": 22,
+          "meanMph": 21.854727418059127,
+          "standardDeviationMph": 0.10458579415755813,
+          "driftMph": 0.135077157245167,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:23:39.329Z"
+        },
+        {
+          "percent": 20.5,
+          "targetMph": 24,
+          "meanMph": 24.080588431753963,
+          "standardDeviationMph": 0.1465196014608643,
+          "driftMph": -0.17903292119706293,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:23:52.512Z"
+        },
+        {
+          "percent": 22.133333333333333,
+          "targetMph": 26,
+          "meanMph": 26.253201498842596,
+          "standardDeviationMph": 0.1442609410898028,
+          "driftMph": 0.206641591526747,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:24:05.630Z"
+        },
+        {
+          "percent": 23.733333333333334,
+          "targetMph": 28,
+          "meanMph": 28.455568624125675,
+          "standardDeviationMph": 0.1809327690527382,
+          "driftMph": -0.11558982396622497,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:24:18.689Z"
+        },
+        {
+          "percent": 25.366666666666667,
+          "targetMph": 30,
+          "meanMph": 30.389965088304955,
+          "standardDeviationMph": 0.11708618843244986,
+          "driftMph": -0.027691511831633875,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:24:31.731Z"
+        },
+        {
+          "percent": 26.966666666666665,
+          "targetMph": 32,
+          "meanMph": 32.11920457188245,
+          "standardDeviationMph": 0.14874837760721982,
+          "driftMph": 0.13795693335206494,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:24:44.778Z"
+        },
+        {
+          "percent": 28.566666666666666,
+          "targetMph": 34,
+          "meanMph": 33.88735580828211,
+          "standardDeviationMph": 0.21554945396078615,
+          "driftMph": 0.1222777598639766,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:24:57.918Z"
+        },
+        {
+          "percent": 30.2,
+          "targetMph": 36,
+          "meanMph": 36.1028571787721,
+          "standardDeviationMph": 0.24930560464810997,
+          "driftMph": 0.2538607010834255,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:25:11.110Z"
+        },
+        {
+          "percent": 31.8,
+          "targetMph": 38,
+          "meanMph": 37.99076069202442,
+          "standardDeviationMph": 0.1626365335498482,
+          "driftMph": 0.1473600155464041,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:25:24.209Z"
+        },
+        {
+          "percent": 33.4,
+          "targetMph": 40,
+          "meanMph": 40.19656042430824,
+          "standardDeviationMph": 0.16830611036928872,
+          "driftMph": -0.19777388117145733,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:25:37.313Z"
+        },
+        {
+          "percent": 35.03333333333333,
+          "targetMph": 42,
+          "meanMph": 42.179000392280116,
+          "standardDeviationMph": 0.26440986454597804,
+          "driftMph": -0.27600592629003984,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:25:50.446Z"
+        },
+        {
+          "percent": 36.63333333333333,
+          "targetMph": 44,
+          "meanMph": 43.9813188120761,
+          "standardDeviationMph": 0.24870252285488648,
+          "driftMph": 0.1569649397610675,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:26:03.580Z"
+        },
+        {
+          "percent": 38.266666666666666,
+          "targetMph": 46,
+          "meanMph": 46.07257517338032,
+          "standardDeviationMph": 0.30833179776101227,
+          "driftMph": -0.2911710358639752,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:26:16.773Z"
+        },
+        {
+          "percent": 39.86666666666667,
+          "targetMph": 48,
+          "meanMph": 48.20523908984411,
+          "standardDeviationMph": 0.24488920576867346,
+          "driftMph": -0.03885010648831866,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:26:29.882Z"
+        },
+        {
+          "percent": 41.46666666666667,
+          "targetMph": 50,
+          "meanMph": 50.15714482789436,
+          "standardDeviationMph": 0.18543439954989877,
+          "driftMph": -0.009946163864491098,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:26:42.998Z"
+        },
+        {
+          "percent": 43.1,
+          "targetMph": 52,
+          "meanMph": 52.26303508791932,
+          "standardDeviationMph": 0.2572244205893782,
+          "driftMph": -0.3601888237648865,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:26:56.036Z"
+        },
+        {
+          "percent": 44.7,
+          "targetMph": 54,
+          "meanMph": 53.889929724038666,
+          "standardDeviationMph": 0.3613231216551346,
+          "driftMph": -0.27375981903033875,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:27:09.153Z"
+        },
+        {
+          "percent": 46.3,
+          "targetMph": 56,
+          "meanMph": 56.22435731663089,
+          "standardDeviationMph": 0.2534151717374717,
+          "driftMph": 0.13510047546884607,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:27:22.250Z"
+        },
+        {
+          "percent": 47.93333333333333,
+          "targetMph": 58,
+          "meanMph": 58.10954730976135,
+          "standardDeviationMph": 0.2548692164530448,
+          "driftMph": 0.08941879188773783,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:27:35.471Z"
+        },
+        {
+          "percent": 49.53333333333333,
+          "targetMph": 60,
+          "meanMph": 60.08503612857449,
+          "standardDeviationMph": 0.28704167483743914,
+          "driftMph": -0.08172807321376752,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:27:48.572Z"
+        },
+        {
+          "percent": 51.166666666666664,
+          "targetMph": 62,
+          "meanMph": 62.12926236292964,
+          "standardDeviationMph": 0.22761665211693505,
+          "driftMph": -0.08548396145655346,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:28:01.679Z"
+        },
+        {
+          "percent": 52.766666666666666,
+          "targetMph": 64,
+          "meanMph": 63.83662621400441,
+          "standardDeviationMph": 0.27855799327971975,
+          "driftMph": -0.027480088275680714,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:28:14.850Z"
+        },
+        {
+          "percent": 54.36666666666667,
+          "targetMph": 66,
+          "meanMph": 65.67156219115611,
+          "standardDeviationMph": 0.28306903297824526,
+          "driftMph": -0.26869571860531494,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:28:28.024Z"
+        },
+        {
+          "percent": 56,
+          "targetMph": 68,
+          "meanMph": 67.62440412299553,
+          "standardDeviationMph": 0.3781057076155822,
+          "driftMph": -0.22223620227849494,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:28:41.169Z"
+        },
+        {
+          "percent": 57.6,
+          "targetMph": 70,
+          "meanMph": 69.90057244584119,
+          "standardDeviationMph": 0.44017726419014613,
+          "driftMph": 0.5323146589701508,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:28:54.223Z"
+        }
+      ],
+      "maximumErrorMph": 4
+    },
+    {
+      "at": "2026-12-03T20:34:27.002Z",
+      "points": [
+        {
+          "percent": 0,
+          "targetMph": 0,
+          "meanMph": 0,
+          "standardDeviationMph": 0,
+          "driftMph": 0,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:34:40.095Z"
+        },
+        {
+          "percent": 5.266666666666667,
+          "targetMph": 2,
+          "meanMph": 0,
+          "standardDeviationMph": 0,
+          "driftMph": 0,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:34:53.247Z"
+        },
+        {
+          "percent": 6.2,
+          "targetMph": 4,
+          "meanMph": 4.154750327766613,
+          "standardDeviationMph": 0.08199207517797158,
+          "driftMph": -0.08512672691401235,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:35:06.415Z"
+        },
+        {
+          "percent": 7.5,
+          "targetMph": 6,
+          "meanMph": 5.945823994956588,
+          "standardDeviationMph": 0.05893785662819234,
+          "driftMph": 0.0379536214949292,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:35:19.489Z"
+        },
+        {
+          "percent": 9.033333333333333,
+          "targetMph": 8,
+          "meanMph": 7.910738959358811,
+          "standardDeviationMph": 0.085675989870324,
+          "driftMph": 0.05505911385927398,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:35:32.677Z"
+        },
+        {
+          "percent": 10.666666666666666,
+          "targetMph": 10,
+          "meanMph": 9.846364158665914,
+          "standardDeviationMph": 0.12217809171767664,
+          "driftMph": 0.09994658898814812,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:35:45.737Z"
+        },
+        {
+          "percent": 12.5,
+          "targetMph": 12,
+          "meanMph": 12.187491335025754,
+          "standardDeviationMph": 0.12079598341366775,
+          "driftMph": -0.04915657204605317,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:35:58.858Z"
+        },
+        {
+          "percent": 13.666666666666666,
+          "targetMph": 14,
+          "meanMph": 13.869106296682993,
+          "standardDeviationMph": 0.08473715405625024,
+          "driftMph": -0.06630613229866,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:36:12.006Z"
+        },
+        {
+          "percent": 14.933333333333334,
+          "targetMph": 16,
+          "meanMph": 15.853311574344367,
+          "standardDeviationMph": 0.14076166841129065,
+          "driftMph": -0.15467683465983484,
+          "samples": 66,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:36:25.153Z"
+        },
+        {
+          "percent": 16.233333333333334,
+          "targetMph": 18,
+          "meanMph": 17.92179684205928,
+          "standardDeviationMph": 0.29648344541566624,
+          "driftMph": 0.4796759454990358,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:36:38.281Z"
+        },
+        {
+          "percent": 17.566666666666666,
+          "targetMph": 20,
+          "meanMph": 19.88511543875764,
+          "standardDeviationMph": 0.13121705283601828,
+          "driftMph": -0.15004359636363418,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:36:51.407Z"
+        },
+        {
+          "percent": 19,
+          "targetMph": 22,
+          "meanMph": 21.955667825306453,
+          "standardDeviationMph": 0.14850049348011843,
+          "driftMph": 0.12475239505717184,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:37:04.483Z"
+        },
+        {
+          "percent": 20.433333333333334,
+          "targetMph": 24,
+          "meanMph": 23.755835415140783,
+          "standardDeviationMph": 0.157433886922752,
+          "driftMph": 0.09636686653459847,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:37:17.648Z"
+        },
+        {
+          "percent": 21.933333333333334,
+          "targetMph": 26,
+          "meanMph": 25.76266088724404,
+          "standardDeviationMph": 0.11898096763613492,
+          "driftMph": -0.036890929414035156,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:37:30.881Z"
+        },
+        {
+          "percent": 23.5,
+          "targetMph": 28,
+          "meanMph": 27.82458824407554,
+          "standardDeviationMph": 0.13877161290776824,
+          "driftMph": -0.052361843406693254,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:37:43.947Z"
+        },
+        {
+          "percent": 25.033333333333335,
+          "targetMph": 30,
+          "meanMph": 29.96371605067114,
+          "standardDeviationMph": 0.1531662215104973,
+          "driftMph": 0.015211405357142382,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:37:57.045Z"
+        },
+        {
+          "percent": 26.866666666666667,
+          "targetMph": 32,
+          "meanMph": 32.0760485666074,
+          "standardDeviationMph": 0.11271480563446844,
+          "driftMph": -0.07289694608670771,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:38:10.195Z"
+        },
+        {
+          "percent": 28.633333333333333,
+          "targetMph": 34,
+          "meanMph": 34.11499556545478,
+          "standardDeviationMph": 0.13210913152570308,
+          "driftMph": 0.19203251425729206,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:38:23.272Z"
+        },
+        {
+          "percent": 30.133333333333333,
+          "targetMph": 36,
+          "meanMph": 35.94526092298475,
+          "standardDeviationMph": 0.14268293969271872,
+          "driftMph": -0.07467798044307017,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:38:36.385Z"
+        },
+        {
+          "percent": 31.8,
+          "targetMph": 38,
+          "meanMph": 38.23334972494949,
+          "standardDeviationMph": 0.18825488937027,
+          "driftMph": 0.14090815857791483,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:38:49.503Z"
+        },
+        {
+          "percent": 33.266666666666666,
+          "targetMph": 40,
+          "meanMph": 39.63422441190148,
+          "standardDeviationMph": 0.16045357093654666,
+          "driftMph": 0.21806723359063085,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:39:02.582Z"
+        },
+        {
+          "percent": 34.9,
+          "targetMph": 42,
+          "meanMph": 41.70951044605368,
+          "standardDeviationMph": 0.21271909255707283,
+          "driftMph": -0.21364194915619805,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:39:15.719Z"
+        },
+        {
+          "percent": 36.63333333333333,
+          "targetMph": 44,
+          "meanMph": 43.9056241827439,
+          "standardDeviationMph": 0.1622192558962932,
+          "driftMph": 0.0615628668082735,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:39:28.887Z"
+        },
+        {
+          "percent": 38.2,
+          "targetMph": 46,
+          "meanMph": 45.81544187928602,
+          "standardDeviationMph": 0.30474904353918264,
+          "driftMph": -0.18450029608364105,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:39:42.001Z"
+        },
+        {
+          "percent": 39.7,
+          "targetMph": 48,
+          "meanMph": 47.7679868887653,
+          "standardDeviationMph": 0.19152224790241862,
+          "driftMph": 0.23681866305087595,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:39:55.132Z"
+        },
+        {
+          "percent": 41.333333333333336,
+          "targetMph": 50,
+          "meanMph": 49.855841367727365,
+          "standardDeviationMph": 0.16119208340031227,
+          "driftMph": 0.18059686914842388,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:40:08.342Z"
+        },
+        {
+          "percent": 42.9,
+          "targetMph": 52,
+          "meanMph": 51.82131651235394,
+          "standardDeviationMph": 0.2868790999135041,
+          "driftMph": 0.0526900096927676,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:40:21.439Z"
+        },
+        {
+          "percent": 44.766666666666666,
+          "targetMph": 54,
+          "meanMph": 54.14215859782688,
+          "standardDeviationMph": 0.20092285986494077,
+          "driftMph": -0.2398435179637275,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:40:34.614Z"
+        },
+        {
+          "percent": 46.13333333333333,
+          "targetMph": 56,
+          "meanMph": 55.717383961730725,
+          "standardDeviationMph": 0.22514764740186805,
+          "driftMph": 0.26161083109235506,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:40:47.682Z"
+        },
+        {
+          "percent": 47.833333333333336,
+          "targetMph": 58,
+          "meanMph": 57.98117662866421,
+          "standardDeviationMph": 0.25831868586349294,
+          "driftMph": -0.06792663476666405,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:41:00.753Z"
+        },
+        {
+          "percent": 49.46666666666667,
+          "targetMph": 60,
+          "meanMph": 59.99669321000516,
+          "standardDeviationMph": 0.27651681404906886,
+          "driftMph": -0.08885849859068884,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:41:13.932Z"
+        },
+        {
+          "percent": 51.06666666666667,
+          "targetMph": 62,
+          "meanMph": 61.78049992728363,
+          "standardDeviationMph": 0.3281170595040867,
+          "driftMph": 0.1406629438410647,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:41:27.089Z"
+        },
+        {
+          "percent": 52.9,
+          "targetMph": 64,
+          "meanMph": 63.71251983330678,
+          "standardDeviationMph": 0.28981909199010203,
+          "driftMph": 0.04939452286593138,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:41:40.139Z"
+        },
+        {
+          "percent": 54.63333333333333,
+          "targetMph": 66,
+          "meanMph": 65.90166741996107,
+          "standardDeviationMph": 0.34196671661307426,
+          "driftMph": -0.0076585507497100025,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:41:53.202Z"
+        },
+        {
+          "percent": 56.266666666666666,
+          "targetMph": 68,
+          "meanMph": 67.78677202631556,
+          "standardDeviationMph": 0.3265418292928589,
+          "driftMph": -0.4521760963385333,
+          "samples": 68,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:42:06.347Z"
+        },
+        {
+          "percent": 57.666666666666664,
+          "targetMph": 70,
+          "meanMph": 69.35384499173041,
+          "standardDeviationMph": 0.303632041517393,
+          "driftMph": -0.2196219723248447,
+          "samples": 67,
+          "durationSeconds": 8,
+          "at": "2026-12-03T20:42:19.530Z"
+        }
+      ],
+      "maximumErrorMph": 2
+    }
+  ],
+  "curve": {
+    "slope": 1.2667615481922858,
+    "intercept": -2.5819797736192385,
+    "rmsErrorMph": 0.9510934703548174,
+    "knots": [
+      {
+        "percent": 0,
+        "mph": 0
+      },
+      {
+        "percent": 2.7666666666666666,
+        "mph": 0
+      },
+      {
+        "percent": 4.4,
+        "mph": 0
+      },
+      {
+        "percent": 6,
+        "mph": 3.6880176375779956
+      },
+      {
+        "percent": 7.6,
+        "mph": 6.169787414888155
+      },
+      {
+        "percent": 9.233333333333333,
+        "mph": 8.27777774990106
+      },
+      {
+        "percent": 10.833333333333334,
+        "mph": 10.18013666251896
+      },
+      {
+        "percent": 11.8,
+        "mph": 10.975888632574787
+      },
+      {
+        "percent": 12.466666666666667,
+        "mph": 11.930228342110864
+      },
+      {
+        "percent": 14.066666666666666,
+        "mph": 14.69126371217649
+      },
+      {
+        "percent": 15.666666666666666,
+        "mph": 17.136831976910813
+      },
+      {
+        "percent": 17.3,
+        "mph": 19.629451558470535
+      },
+      {
+        "percent": 18.9,
+        "mph": 21.854727418059127
+      },
+      {
+        "percent": 20.5,
+        "mph": 24.080588431753963
+      },
+      {
+        "percent": 22.133333333333333,
+        "mph": 26.253201498842596
+      },
+      {
+        "percent": 23.6,
+        "mph": 28.11759160937724
+      },
+      {
+        "percent": 23.733333333333334,
+        "mph": 28.455568624125675
+      },
+      {
+        "percent": 25.366666666666667,
+        "mph": 30.389965088304955
+      },
+      {
+        "percent": 26.966666666666665,
+        "mph": 32.11920457188245
+      },
+      {
+        "percent": 28.566666666666666,
+        "mph": 33.88735580828211
+      },
+      {
+        "percent": 30.2,
+        "mph": 36.1028571787721
+      },
+      {
+        "percent": 31.8,
+        "mph": 37.99076069202442
+      },
+      {
+        "percent": 33.4,
+        "mph": 40.19656042430824
+      },
+      {
+        "percent": 35.03333333333333,
+        "mph": 42.179000392280116
+      },
+      {
+        "percent": 35.4,
+        "mph": 42.72406491763862
+      },
+      {
+        "percent": 36.63333333333333,
+        "mph": 43.9813188120761
+      },
+      {
+        "percent": 38.266666666666666,
+        "mph": 46.07257517338032
+      },
+      {
+        "percent": 39.86666666666667,
+        "mph": 48.20523908984411
+      },
+      {
+        "percent": 41.46666666666667,
+        "mph": 50.15714482789436
+      },
+      {
+        "percent": 43.1,
+        "mph": 52.26303508791932
+      },
+      {
+        "percent": 44.7,
+        "mph": 53.889929724038666
+      },
+      {
+        "percent": 46.3,
+        "mph": 56.22435731663089
+      },
+      {
+        "percent": 47.2,
+        "mph": 57.36451153918989
+      },
+      {
+        "percent": 47.93333333333333,
+        "mph": 58.10954730976135
+      },
+      {
+        "percent": 49.53333333333333,
+        "mph": 60.08503612857449
+      },
+      {
+        "percent": 51.166666666666664,
+        "mph": 62.12926236292964
+      },
+      {
+        "percent": 52.766666666666666,
+        "mph": 63.83662621400441
+      },
+      {
+        "percent": 54.36666666666667,
+        "mph": 65.67156219115611
+      },
+      {
+        "percent": 56,
+        "mph": 67.62440412299553
+      },
+      {
+        "percent": 57.6,
+        "mph": 69.90057244584119
+      },
+      {
+        "percent": 59,
+        "mph": 71.73016805391752
+      }
+    ],
+    "maxMph": 70
+  },
+  "fitPass": 0,
+  "minMph": 4
+}

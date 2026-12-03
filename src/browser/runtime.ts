@@ -9,7 +9,10 @@ import { BrowserRecordingStorage } from '../infrastructure/browser-storage'
 import { serialRegistry, SerialDaqTransport } from '../infrastructure/serial'
 import { SerialPitotTransport } from '../infrastructure/pitot-serial'
 import { WindCalibration } from '../main/wind-calibration'
-import { parseWindProfile, percentForMph, windContext } from '../domain/wind-speed'
+import { percentForMph, windProfileCompatible } from '../domain/wind-speed'
+import { PersistentWindProfileStore } from '../infrastructure/wind-profile-store'
+import publishedWindProfile from '../config/wind-speed.json'
+import { WIND_SWEEP_LIMIT_PERCENT } from '../shared/wind-speed'
 import { z } from 'zod'
 
 const canceled = (error: unknown) =>
@@ -66,15 +69,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   })
   const hardwareLock = new HardwareLock(`ens-wind-tunnel:${scope}:usb-owner`)
   const windKey = `ens-wind-tunnel:${scope}:wind-speed-profile`
-  const windStore = {
-    async load() {
-      const data = localStorage.getItem(windKey)
-      return data ? parseWindProfile(JSON.parse(data)) : null
-    },
-    async save(profile: unknown) {
-      localStorage.setItem(windKey, JSON.stringify(parseWindProfile(profile)))
-    },
-  }
+  const windStore = new PersistentWindProfileStore(windKey, publishedWindProfile)
   const wind = new WindCalibration({
     snapshot: () => service.snapshot(),
     apply: (percent) => service.act({ type: 'fan-output', percent }),
@@ -216,12 +211,9 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
           .parse(action)
         if (wind.active) void wind.cancel('Sweep stopped by manual speed control.')
         const profile = wind.snapshot().profile
-        if (
-          speed.mph > 0 &&
-          profile?.context !== windContext(service.snapshot(), profile?.channelId ?? 'press1')
-        )
+        if (speed.mph > 0 && (!profile || !windProfileCompatible(profile, service.snapshot())))
           throw Error(
-            'Pressure calibration or temperature changed; collect a new wind-speed mapping',
+            'Pressure calibration differs from this mapping; verify it before using mph control',
           )
         const percent = percentForMph(profile, speed.mph)
         await service.act({ type: 'fan-output', percent })
@@ -292,6 +284,8 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       if (wind.active) void wind.cancel('Sweep stopped by a manual command.')
       const requestedRevision = connectionRevision
       return result(async () => {
+        if (action.type === 'fan-output' && action.percent > WIND_SWEEP_LIMIT_PERCENT)
+          throw Error('Fan output is capped at 59% for this wind tunnel')
         if (
           shuttingDown &&
           action.type !== 'emergency-stop' &&
