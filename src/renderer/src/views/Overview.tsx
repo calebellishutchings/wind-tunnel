@@ -1,4 +1,4 @@
-import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
+import { CHANNELS, type Action, type Snapshot, type Result } from '../../../shared/model'
 import type { OperatorSettings } from '../../../shared/operator'
 import { snapshotAirspeed, airspeedStatus, speedIn } from '../../../domain/measurements'
 import { Panel, format } from '../components/ui'
@@ -7,6 +7,7 @@ import type { TrendPoint } from '../TrendChart'
 import { SpeedDial, PitotControls } from './OperatorControls'
 import { AcquisitionPanel } from './AcquisitionPanel'
 import type { PitotAction } from '../../../shared/pitot'
+import { WindCalibrationPanel } from './WindCalibration'
 
 export function Overview({
   snapshot: s,
@@ -18,6 +19,7 @@ export function Overview({
   onOpenPitot,
   pitotAct,
   pitotPending,
+  run,
 }: {
   snapshot: Snapshot
   settings: OperatorSettings
@@ -28,6 +30,7 @@ export function Overview({
   onOpenPitot: () => void
   pitotAct: (action: PitotAction) => unknown
   pitotPending: boolean
+  run: <T>(operation: () => Promise<Result<T>>, success?: string) => Promise<T | undefined>
 }) {
   const differential = CHANNELS.filter((c) => c.unit === 'Pa')
   return (
@@ -86,12 +89,14 @@ export function Overview({
         })}
         <SpeedDial
           settings={settings}
-          onChange={(requestedPercent) => onSettings({ ...settings, requestedPercent })}
+          onChange={onSettings}
           snapshot={s}
           act={act}
           pending={pending}
+          run={run}
         />
       </div>
+      <WindCalibrationPanel snapshot={s} run={run} pending={pending} />
       <div className="lab-main-grid">
         <div className="primary-column">
           <Panel

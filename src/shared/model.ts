@@ -1,5 +1,6 @@
 import type { PitotAction, PitotState } from './pitot'
 import type { SessionSummary } from './storage'
+import type { WindSpeedAction, WindSpeedState } from './wind-speed'
 export type BankId = 2 | 3 | 4 | 5 | 6
 export type Quality = 'good' | 'invalid' | 'stale' | 'missing'
 export type DataMode = 'hardware'
@@ -116,6 +117,7 @@ export interface FanState {
   error: string | null
 }
 export interface Snapshot {
+  windSpeed?: WindSpeedState
   disconnecting: boolean
   pitot: PitotState
   fan: FanState
@@ -160,6 +162,9 @@ export type Action =
   | { type: 'reset-calibration'; channelId: string }
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 export interface TunnelApi {
+  windAct(action: WindSpeedAction): Promise<Result>
+  exportWindProfile(): Promise<Result<string | null>>
+  importWindProfile(): Promise<Result>
   requestPort(kind: 'daq' | 'pitot'): Promise<Result<PortInfo | null>>
   disconnect(): Promise<Result>
   listRecordings(): Promise<Result<SessionSummary[]>>

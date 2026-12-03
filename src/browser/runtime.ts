@@ -8,6 +8,9 @@ import { Recorder, recordingCsv } from '../infrastructure/recording'
 import { BrowserRecordingStorage } from '../infrastructure/browser-storage'
 import { serialRegistry, SerialDaqTransport } from '../infrastructure/serial'
 import { SerialPitotTransport } from '../infrastructure/pitot-serial'
+import { WindCalibration } from '../main/wind-calibration'
+import { parseWindProfile, percentForMph, windContext } from '../domain/wind-speed'
+import { z } from 'zod'
 
 const canceled = (error: unknown) =>
   error instanceof DOMException && ['AbortError', 'NotFoundError'].includes(error.name)
@@ -62,6 +65,22 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     },
   })
   const hardwareLock = new HardwareLock(`ens-wind-tunnel:${scope}:usb-owner`)
+  const windKey = `ens-wind-tunnel:${scope}:wind-speed-profile`
+  const windStore = {
+    async load() {
+      const data = localStorage.getItem(windKey)
+      return data ? parseWindProfile(JSON.parse(data)) : null
+    },
+    async save(profile: unknown) {
+      localStorage.setItem(windKey, JSON.stringify(parseWindProfile(profile)))
+    },
+  }
+  const wind = new WindCalibration({
+    snapshot: () => service.snapshot(),
+    apply: (percent) => service.act({ type: 'fan-output', percent }),
+    store: windStore,
+    log: (message) => service.diagnostic('info', message),
+  })
   const subscribers = new Set<(snapshot: Snapshot) => void>()
   let fileOperation = false
   let fileCompletion: Promise<unknown> | null = null
@@ -72,6 +91,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   const currentSnapshot = () => {
     const snapshot = service.snapshot()
     snapshot.disconnecting ||= shuttingDown
+    snapshot.windSpeed = wind.snapshot()
     return snapshot
   }
   const publish = () => {
@@ -169,6 +189,98 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     )
   }
   const api: TunnelApi = {
+    windAct(action) {
+      return result(async () => {
+        if (shuttingDown) throw Error('Disconnect is in progress')
+        if (action.type === 'wind-calibration-stop') {
+          await wind.cancel()
+          return
+        }
+        if (fileOperation) throw Error('Finish the current file operation first')
+        if (action.type === 'wind-calibration-start') {
+          const options = z
+            .object({
+              type: z.literal('wind-calibration-start'),
+              phase: z.enum(['rough', 'verify']),
+              channelId: z.string(),
+              averagingSeconds: z.union([z.literal(5), z.literal(8), z.literal(10)]),
+            })
+            .strict()
+            .parse(action)
+          await wind.start(options)
+          return
+        }
+        const speed = z
+          .object({ type: z.literal('fan-speed'), mph: z.number().finite().min(0).max(70) })
+          .strict()
+          .parse(action)
+        if (wind.active) void wind.cancel('Sweep stopped by manual speed control.')
+        const profile = wind.snapshot().profile
+        if (
+          speed.mph > 0 &&
+          profile?.context !== windContext(service.snapshot(), profile?.channelId ?? 'press1')
+        )
+          throw Error(
+            'Pressure calibration or temperature changed; collect a new wind-speed mapping',
+          )
+        const percent = percentForMph(profile, speed.mph)
+        await service.act({ type: 'fan-output', percent })
+        service.diagnostic(
+          'info',
+          `Applied feed-forward target ${speed.mph.toFixed(1)} mph as ${percent.toFixed(3)}%; no feedback controller is running.`,
+        )
+      })
+    },
+    exportWindProfile: () =>
+      result(() =>
+        files(async () => {
+          const profile = wind.snapshot().profile
+          if (!profile) throw Error('No wind calibration has been measured yet')
+          let handle: SaveFileHandle
+          try {
+            handle = await chooseFile('wind-speed-calibration.json', 'json')
+          } catch (error) {
+            if (canceled(error)) return null
+            throw error
+          }
+          async function* data() {
+            yield JSON.stringify(profile, null, 2) + '\n'
+          }
+          await save(handle, data())
+          return 'wind-speed-calibration.json'
+        }),
+      ),
+    importWindProfile: () =>
+      result(() =>
+        files(async () => {
+          if (wind.active || service.snapshot().daq.state !== 'disconnected')
+            throw Error('Disconnect before importing a wind-speed mapping')
+          if (!window.showOpenFilePicker) throw Error('Import requires desktop Edge or Chrome')
+          let handles: { getFile(): Promise<File> }[]
+          try {
+            handles = await window.showOpenFilePicker({
+              multiple: false,
+              types: [
+                {
+                  description: 'Wind-speed calibration',
+                  accept: { 'application/json': ['.json'] },
+                },
+              ],
+            })
+          } catch (error) {
+            if (canceled(error)) return
+            throw error
+          }
+          const file = await handles[0]?.getFile()
+          if (!file || file.size > 1_048_576)
+            throw Error('Choose a mapping JSON file smaller than 1 MiB')
+          const imported = JSON.parse(await file.text())
+          if (shuttingDown || wind.active || service.snapshot().daq.state !== 'disconnected')
+            throw Error('DAQ connection changed while importing the wind-speed mapping')
+          await windStore.save(imported)
+          await wind.initialize()
+        }),
+      ),
     snapshot: async () => currentSnapshot(),
     subscribe(callback) {
       subscribers.add(callback)
@@ -177,6 +289,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       }
     },
     act(action) {
+      if (wind.active) void wind.cancel('Sweep stopped by a manual command.')
       const requestedRevision = connectionRevision
       return result(async () => {
         if (
@@ -200,6 +313,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       })
     },
     pitotAct(action) {
+      if (wind.active) void wind.cancel('Sweep stopped because the Pitot controller was operated.')
       const requestedRevision = connectionRevision
       return result(async () => {
         if (shuttingDown && !['stop', 'disconnect'].includes(action.type))
@@ -244,6 +358,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
               roomTemperatureC: session.roomTemperatureC,
               calibrations: session.calibrations,
               fan: session.fan,
+              windSpeed: wind.snapshot().profile,
               daq: { path: session.daq.path, baudRate: session.daq.baudRate, format: 'binary' },
             },
             note: 'Live binary DAQ capture; recorded in this browser profile.',
@@ -268,6 +383,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     disconnect() {
       if (shutdown) return shutdown
       shuttingDown = true
+      void wind.cancel('Sweep stopped by Disconnect.')
       connectionRevision++
       // Service blocks/supersedes commands synchronously, before awaiting a file chooser.
       const disconnecting = service.disconnectAll()
@@ -328,6 +444,11 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   }
   await service.initialize()
   try {
+    await wind.initialize()
+  } catch (error) {
+    service.diagnostic('error', `Wind-speed mapping unavailable: ${String(error)}`)
+  }
+  try {
     await recorder.restore()
   } catch (error) {
     service.diagnostic('error', `Recordings unavailable: ${String(error)}`)
@@ -340,6 +461,10 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     service.diagnostic('warning', String(error))
   }
   setInterval(publish, 100)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && wind.active)
+      void wind.cancel('Sweep stopped because this tab was hidden.')
+  })
   window.addEventListener('beforeunload', (event) => {
     if (ownsHardware() || recorder.active || service.snapshot().disconnecting || fileOperation) {
       event.preventDefault()

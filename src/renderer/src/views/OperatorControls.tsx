@@ -1,8 +1,9 @@
 import type { OperatorSettings, PitotTarget } from '../../../shared/operator'
-import type { Action, Snapshot } from '../../../shared/model'
+import type { Action, Snapshot, Result } from '../../../shared/model'
 import { fanMillivolts } from '../../../domain/fan'
 import { Panel } from '../components/ui'
 import { PITOT_LIMITS_MM, type PitotAction } from '../../../shared/pitot'
+import { percentForMph, windContext } from '../../../domain/wind-speed'
 
 export function SpeedDial({
   settings,
@@ -10,19 +11,40 @@ export function SpeedDial({
   snapshot,
   act,
   pending,
+  run,
 }: {
   settings: OperatorSettings
-  onChange: (percent: number) => void
+  onChange: (settings: OperatorSettings) => void
   snapshot: Snapshot
   act: (action: Action) => unknown
   pending: boolean
+  run: <T>(operation: () => Promise<Result<T>>, success?: string) => Promise<T | undefined>
 }) {
-  const max = 100
-  const value = settings.requestedPercent
+  const mphMode = settings.fanMode === 'mph'
+  const max = mphMode ? 70 : 100
+  const value = mphMode ? settings.requestedMph : settings.requestedPercent
+  const unit = mphMode ? 'mph' : '%'
+  const change = (n: number) =>
+    onChange({ ...settings, [mphMode ? 'requestedMph' : 'requestedPercent']: n })
+  const profile = snapshot.windSpeed?.profile ?? null
+  let mappedPercent: number | null = mphMode ? null : value
+  let mappingError = ''
+  if (mphMode) {
+    try {
+      if (value > 0 && (!profile || profile.context !== windContext(snapshot, profile.channelId)))
+        throw Error(
+          'Collect a wind-speed mapping with the current pressure calibration and temperature.',
+        )
+      mappedPercent = percentForMph(profile, value)
+    } catch (error) {
+      mappingError = error instanceof Error ? error.message : String(error)
+    }
+  }
   const connected = snapshot.daq.state === 'connected'
   const fan = snapshot.fan
   const controlsDisabled =
     pending ||
+    snapshot.windSpeed?.active ||
     snapshot.disconnecting ||
     !connected ||
     snapshot.emergencyStopped ||
@@ -35,10 +57,31 @@ export function SpeedDial({
     const y = ((event.clientY - box.top) / box.height) * 210 - 110
     const a = Math.max(-130, Math.min(130, (Math.atan2(x, -y) * 180) / Math.PI))
     const displayed = ((a + 130) / 260) * max
-    onChange(Math.round(displayed * 10) / 10)
+    change(Math.round(displayed * 10) / 10)
   }
   return (
-    <Panel title="Fan output" subtitle="Manual reference · 0–100% = 0–3.000 V DAC">
+    <Panel
+      title="Wind speed control"
+      subtitle={
+        mphMode
+          ? 'Measured feed-forward mapping · 0–70 mph'
+          : 'Manual backup · 0–100% = 0–3.000 V DAC'
+      }
+    >
+      <button
+        className="control-mode-switch"
+        disabled={pending || snapshot.windSpeed?.active}
+        onClick={() =>
+          onChange({
+            ...settings,
+            fanMode: mphMode ? 'percent' : 'mph',
+            requestedPercent: 0,
+            requestedMph: 0,
+          })
+        }
+      >
+        Switch to {mphMode ? 'percentage' : 'mph'}
+      </button>
       <fieldset
         className="fan-adjustments"
         disabled={controlsDisabled}
@@ -47,7 +90,7 @@ export function SpeedDial({
         <svg
           className="speed-dial"
           viewBox="0 0 240 210"
-          aria-label="Fan percentage dial"
+          aria-label={mphMode ? 'Wind speed dial' : 'Fan percentage dial'}
           aria-disabled={controlsDisabled}
           onPointerDown={(e) => {
             if (controlsDisabled) return
@@ -71,7 +114,7 @@ export function SpeedDial({
                   y2={110 - Math.cos(a) * 80}
                 />
                 <text x={120 + Math.sin(a) * 97} y={114 - Math.cos(a) * 97} textAnchor="middle">
-                  {i * 10}
+                  {(i * max) / 10}
                 </text>
               </g>
             )
@@ -82,51 +125,58 @@ export function SpeedDial({
           </g>
           <circle cx="120" cy="110" r="6" className="dial-hub" />
           <text className="dial-readout" x="120" y="183" textAnchor="middle">
-            {value.toFixed(1)} %
+            {value.toFixed(1)} {unit}
           </text>
         </svg>
         <input
           className="dial-slider"
-          aria-label="Fan percentage"
+          aria-label={mphMode ? 'Wind speed' : 'Fan percentage'}
           type="range"
           min="0"
           max={max}
           step="0.1"
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(e) => change(Number(e.target.value))}
         />
         <label className="field inline-field">
-          Requested output (%)
+          {mphMode ? 'Requested speed (mph)' : 'Requested output (%)'}
           <input
-            aria-label="Fan percentage value"
+            aria-label={mphMode ? 'Wind speed value' : 'Fan percentage value'}
             type="number"
             min="0"
-            max="100"
+            max={max}
             step="0.1"
             value={value}
             onChange={(e) => {
               const n = Number(e.target.value)
-              if (Number.isFinite(n)) onChange(Math.max(0, Math.min(100, n)))
+              if (Number.isFinite(n)) change(Math.max(0, Math.min(max, n)))
             }}
           />
         </label>
         <p className="preview-label">
-          Requested DAC: {(fanMillivolts(value) / 1000).toFixed(3)} V · click Apply to send
+          {mappedPercent === null
+            ? mappingError
+            : `Requested output: ${mappedPercent.toFixed(2)}% · ${(fanMillivolts(mappedPercent) / 1000).toFixed(3)} V · click Apply to send`}
         </p>
       </fieldset>
       <div className="button-pair">
         <button
           className="primary"
-          disabled={controlsDisabled}
-          onClick={() => act({ type: 'fan-output', percent: value })}
+          disabled={controlsDisabled || mappedPercent === null}
+          onClick={() =>
+            mphMode
+              ? void run(() => window.tunnel.windAct({ type: 'fan-speed', mph: value }))
+              : act({ type: 'fan-output', percent: value })
+          }
         >
-          Apply {value.toFixed(1)}%
+          Apply {value.toFixed(1)}
+          {mphMode ? ' mph' : '%'}
         </button>
         <button
           className="stop-button"
           disabled={!connected}
           onClick={() => {
-            onChange(0)
+            onChange({ ...settings, requestedPercent: 0, requestedMph: 0 })
             act({ type: 'fan-output', percent: 0 })
           }}
         >
@@ -143,10 +193,13 @@ export function SpeedDial({
       </div>
       {fan.error && <p className="help-text">{fan.error}</p>}
       <p className="help-text">
-        Voltage before the amplifier; 100% is nominally 9 V at the VFD input. This is not a
-        calibrated airspeed. Use the VFD's normal Run/Stop controls.
+        {mphMode
+          ? 'The target selects a fixed output from averaged calibration measurements. Actual wind speed remains visible above; there is no PID or continuous speed correction.'
+          : 'Manual percentage bypasses the wind-speed mapping. Voltage is before the amplifier; 100% is nominally 9 V at the VFD input.'}
       </p>
-      <p className="help-text">Physically tested: 0–5%. Higher settings await commissioning.</p>
+      <p className="help-text">
+        MPH calibration is capped at 59% output. Use the VFD’s normal Run/Stop controls.
+      </p>
     </Panel>
   )
 }

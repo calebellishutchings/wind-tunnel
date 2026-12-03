@@ -12,6 +12,7 @@ declare global {
       hold: string | null
       cancelChooser: boolean
       calibration: string
+      windModel: boolean
       loseDaq(): void
     }
   }
@@ -57,6 +58,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
         hold: null,
         cancelChooser: false,
         calibration: '{}',
+        windModel: false,
         loseDaq: () => {},
       }
       window.fixture = state
@@ -68,6 +70,8 @@ export async function fixtureBrowser(page: Page): Promise<void> {
         index = 0
         x = 0
         y = 0
+        fanPercent = 0
+        micros = 0
         constructor(readonly kind: 'daq' | 'pitot') {
           super()
         }
@@ -109,6 +113,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
             })
             if (bytes[0] === 0x21 && !state.dropDac) {
               const mv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(1)
+              this.fanPercent = mv / 30
               this.emit(
                 new Uint8Array([0xd0, ...encoder.encode(`DAC output set to ${mv} mV`), 0xd0]),
               )
@@ -116,10 +121,32 @@ export async function fixtureBrowser(page: Page): Promise<void> {
             if (bytes[0] === 0) clearInterval(this.timer)
             if (bytes[0] === 1) {
               clearInterval(this.timer)
-              this.timer = setInterval(() => {
-                if (this.index < frames.length) this.emit(new Uint8Array(frames[this.index++]!))
-                else clearInterval(this.timer)
-              }, 20)
+              this.timer = setInterval(
+                () => {
+                  if (state.windModel) {
+                    this.micros += 100000
+                    const frame = (bank: number, values: number[]) => {
+                      const bytes = new Uint8Array(5 + values.length * 4)
+                      const view = new DataView(bytes.buffer)
+                      bytes[0] = bank
+                      values.forEach((v, i) => view.setFloat32(1 + i * 4, v, true))
+                      view.setUint32(1 + values.length * 4, this.micros, true)
+                      this.emit(bytes)
+                    }
+                    const mph =
+                      Math.max(0, this.fanPercent * 1.3 - 3) +
+                      Math.sin((this.fanPercent / 59) * Math.PI) * 0.6
+                    const density = 101325 / (287.05 * (22 + 273.15))
+                    const dp = ((mph / 2.2369362920544) ** 2 * density) / 2
+                    frame(4, [101.325])
+                    frame(5, [dp, dp, NaN, NaN])
+                    return
+                  }
+                  if (this.index < frames.length) this.emit(new Uint8Array(frames[this.index++]!))
+                  else clearInterval(this.timer)
+                },
+                state.windModel ? 100 : 20,
+              )
             }
             return
           }

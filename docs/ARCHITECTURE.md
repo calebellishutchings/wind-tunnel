@@ -1,4 +1,4 @@
-# Architecture — browser v0.7.0
+# Architecture — browser v0.8.0
 
 `src/browser/runtime.ts` creates one `TunnelService`, recorder, calibration store and pair of serial transports outside React's component lifecycle. It supplies the same typed `window.tunnel` boundary used by the instrument views. There is no Electron preload, IPC, Node runtime, local server or generic serial-write API in the deployed application.
 
@@ -28,6 +28,10 @@ Fan output retains its exact acknowledgment requirement, initial zero, 0–3000 
 Pitot retains its independent Marlin machine/UUID/emergency-parser checks, runtime settings verification, explicit X-then-Y homing, holding torque, conservative 360-mm bounds, end-zone motion planning, M400/M114 completion and fixed deadlines. No raw G-code, EEPROM write, firmware upload, Z move, automatic reset/resume or encoder claim is exposed. Previously authorized single-controller discovery can connect/home at page startup; first access requires the browser chooser.
 
 ## Disconnect and page lifecycle
+
+`WindCalibration` owns the timed, constant-output experiments outside React. It uses the existing service action queue and DAC acknowledgment path. Six coarse points yield an upper-endpoint-constrained least-squares line. A verification pass freezes its preceding curve while testing every 2 mph. Once complete, measured speed-versus-output points define local linear corrections; sample-weighted isotonic pooling removes small reversals before the monotone curve is inverted for an mph request. Zero mph always maps to zero output, and measured range/59% limits prohibit extrapolation.
+
+Sampling uses a monotonic window clock and distinct pressure sequences. Each 5–10 second window checks freshness, coverage, standard deviation, drift, unchanged measurement context and fixed Pitot position. Unstable windows retry with unchanged output; there is no feedback setpoint adjustment. A generation invalidates a canceled runner before zero is queued, preventing an old timer from sending another point. Manual actions, Disconnect and hidden-tab events cancel an active sweep. Failures and completion request acknowledged zero. Persisted/imported profiles contain observations and are re-fit rather than trusting stored coefficients; profiles never cause automatic fan startup or sweep resumption.
 
 The persistent header Disconnect button calls `TunnelService.disconnectAll`. It synchronously blocks new control work and supersedes pending nonzero output, interrupts possible Pitot motion independently of the DAQ queue, then requests acknowledged DAC zero and acquisition stop before closing the DAQ. Recording finalization is awaited even if fan zero fails. A healthy DAQ remains connected for retry after a missing zero acknowledgment; the result reports failure. Storage-finalization failures remain visible and support a retry. An already unavailable DAQ cannot produce a claimed zero acknowledgment.
 

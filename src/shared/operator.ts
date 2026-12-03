@@ -11,5 +11,7 @@ export interface OperatorSettings {
   sources: AirspeedSources
   unit: SpeedUnit
   requestedPercent: number
+  fanMode: 'mph' | 'percent'
+  requestedMph: number
   target: PitotTarget
 }

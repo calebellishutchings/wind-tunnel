@@ -1358,6 +1358,45 @@ td small {
 .speed-station .panel-heading {
   margin-bottom: 13px;
 }
+.control-mode-switch {
+  width: 100%;
+  margin-bottom: 0.65rem;
+  color: var(--teal, #087f75);
+}
+.wind-calibration summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.wind-calibration .button-pair {
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+.wind-progress {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  background: #edf6f3;
+  border-radius: 0.5rem;
+}
+.wind-progress progress {
+  width: 100%;
+  accent-color: #087f75;
+}
+.wind-points {
+  overflow: auto;
+  max-height: 22rem;
+}
+.wind-points table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.wind-points th,
+.wind-points td {
+  padding: 0.45rem 0.65rem;
+  text-align: right;
+  border-bottom: 1px solid #dce5e2;
+}
 .airspeed-value {
   font-size: clamp(34px, 3.4vw, 60px);
   font-weight: 600;

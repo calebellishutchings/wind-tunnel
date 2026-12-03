@@ -1,6 +1,14 @@
 # Validation record
 
-## Current release: browser v0.7.0 — November 21
+## Current release: measured wind control v0.8.0 — December 3, 2026
+
+Main defaults to mph with a percentage backup switch. The browser collects six coarse output points through 59%, followed by 36 verification targets at 2 mph intervals, with 5–10 second constant-output averaging windows. It fits a constrained initial line and then monotone local linear corrections. Profiles persist/export/import as averaged observations; imported coefficients are rebuilt. There is no PID controller, generated production mapping, extrapolation or automatic sweep resumption.
+
+The offline suite passes **94 tests in 14 files**, including full coarse/verification runs with simulated time, curve inversion and bounds, correction accuracy, cancellation, sensor loss, duplicate samples, changed context, unstable windows, quota failure, zero-acknowledgment failure and slower sampling. Browser coverage includes the complete coarse and 36-point sequence through real Web Serial service/decoder code with injected native devices, one-command mph Apply, percentage backup, profile export/reload and Disconnect-versus-timer cancellation. These tests exercise fixture measurements only; **no physical 0–70 mph calibration or fan sweep has been performed for this release**.
+
+The preceding browser version was pushed and successfully published to [GitHub Pages](https://calebellishutchings.github.io/wind-tunnel/) on November 21. The original Electron branch remains unchanged. New physical mapping must be collected from Main's calibration panel on the connected rig; code-level tests do not establish measured tunnel accuracy.
+
+## Previous release: browser v0.7.0 — November 21
 
 The browser port passes TypeScript, formatting and all **81 offline tests in 12 files**. A static production build succeeds. The original 68 regressions still pass with browser-native protocol bytes and isolated Node test adapters. Added tests cover Web Serial identity/ownership, stream fragmentation and cleanup, USB loss, failed-open retry, persistent recording/CSV, quota/backpressure, explicit Disconnect, queued-output supersession, missing zero acknowledgment, Emergency Stop and recording-finalization retry.
 

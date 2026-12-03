@@ -1,4 +1,6 @@
-# Implementation status — browser v0.7.0
+# Implementation status — browser v0.8.0
+
+Main now defaults to an mph dial with a switch to the original percentage control. MPH Apply performs one feed-forward lookup in a measured curve. The calibration panel collects six coarse output points through the operator's 59% ceiling, then verifies 0–70 mph every 2 mph using 5–10 second averages (8 seconds by default). Completed passes refine the curve with monotone local linear corrections. Points, progress, variance and target errors persist/export locally. Incomplete/interrupted runs never resume automatically, and no positive mph mapping exists until measurements have been collected. No PID controller is introduced. Actual physical calibration remains pending; development uses isolated fixtures.
 
 The working React interface and control state machines now run in desktop Edge/Chrome, with separate Web Serial connections for the DAQ and Pitot. Explicit Disconnect supersedes pending nonzero commands, requests acknowledged DAC zero, finalizes persistent browser recordings, and releases the devices. An unacknowledged zero retains the healthy DAQ for retry. Recording-finalization errors remain visible and can also be retried.
 

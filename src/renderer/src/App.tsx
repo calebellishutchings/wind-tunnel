@@ -76,6 +76,8 @@ export function App() {
     sources: { pitot: 'press1', ring: 'press2' },
     unit: 'mph',
     requestedPercent: 0,
+    fanMode: 'mph',
+    requestedMph: 0,
     target: { x: 0, y: 0 },
   })
   const sourcesRef = useRef(settings.sources)
@@ -102,14 +104,18 @@ export function App() {
     const update = (next: Snapshot) => {
       if (!active) return
       if (sourceVersion !== next.sourceVersion) {
-        setSettings((old) => ({ ...old, requestedPercent: 0 }))
+        setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
         setHistory({})
         setSpeedHistory({ pitot: [], ring: [] })
         speedSeq.current = {}
         sourceVersion = next.sourceVersion
       }
       if (next.emergencyStopped)
-        setSettings((old) => (old.requestedPercent === 0 ? old : { ...old, requestedPercent: 0 }))
+        setSettings((old) =>
+          old.requestedPercent === 0 && old.requestedMph === 0
+            ? old
+            : { ...old, requestedPercent: 0, requestedMph: 0 },
+        )
       setSnapshot(next)
       const added: Partial<Record<'pitot' | 'ring', TrendPoint>> = {}
       for (const kind of ['pitot', 'ring'] as const) {
@@ -244,7 +250,7 @@ export function App() {
             {s.daq.path ?? 'Select a board in Hardware'} · {s.daq.state}
           </p>
           <div className="version">
-            WEB APP <span>v0.7.0</span>
+            WEB APP <span>v0.8.0</span>
           </div>
         </div>
       </aside>
@@ -291,7 +297,7 @@ export function App() {
                     !s.recording.error)
                 }
                 onClick={() => {
-                  setSettings((old) => ({ ...old, requestedPercent: 0 }))
+                  setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
                   void run(
                     () => window.tunnel.disconnect(),
                     'Disconnected. Recordings finalized; connected DAQ acknowledged fan zero.',
@@ -381,6 +387,7 @@ export function App() {
               settings={settings}
               onSettings={onSettings}
               speedHistory={speedHistory}
+              run={run}
               act={act}
               pending={pending || s.disconnecting}
               onOpenPitot={() => setPage('Pitot')}
