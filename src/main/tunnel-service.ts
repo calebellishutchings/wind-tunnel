@@ -19,6 +19,7 @@ import { FanRequestSupersededError } from '../domain/fan'
 import { PitotService } from './pitot-service'
 import { pitotActionSchema } from '../shared/pitot'
 import { calibrationSchema } from '../shared/calibration'
+import { stingCalibration } from '../domain/sting'
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const initialDaq = (): DaqState => ({
@@ -261,9 +262,13 @@ export class TunnelService {
     )
       throw new Error('Emergency Stop is latched. Reset it before sending commands.')
     if (
-      !['emergency-stop', 'emergency-reset', 'daq-connect', 'daq-disconnect'].includes(
-        action.type,
-      ) &&
+      ![
+        'emergency-stop',
+        'emergency-reset',
+        'daq-connect',
+        'daq-disconnect',
+        'sting-preset',
+      ].includes(action.type) &&
       this.daq.state !== 'connected'
     )
       throw new Error('Connect a DAQ port from Hardware first')
@@ -340,6 +345,24 @@ export class TunnelService {
           offset: -measurement.raw * old.scale,
           version: old.version + 1,
         })
+        break
+      }
+      case 'sting-preset': {
+        const updates = (['strain2', 'strain3'] as const).map((id) =>
+          stingCalibration(id, this.calibration(id).version + 1),
+        )
+        await this.settings.save({
+          ...this.calibrations,
+          ...Object.fromEntries(updates.map((c) => [c.channelId, c])),
+        })
+        for (const calibration of updates) {
+          this.calibrations[calibration.channelId] = calibration
+          this.recorder.append({ type: 'calibration', at: Date.now(), calibration })
+        }
+        this.diagnostic(
+          'info',
+          'Archived installation-VI sting curves applied to strain2/strain3 in N. Verify directional assignment and known-load response; tare unloaded.',
+        )
         break
       }
       case 'calibrate': {

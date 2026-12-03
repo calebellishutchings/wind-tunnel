@@ -1,4 +1,4 @@
-# ENS Wind Tunnel web app — v0.8.1
+# ENS Wind Tunnel web app — v0.9.0
 
 Browser acquisition and control for the ENS wind tunnel, using desktop **Edge or Chrome** on the computer connected to the DAQ and Pitot USB cables. The existing React interface and control state machines run locally in the browser. No Electron, Python, LabVIEW, local server, or application installation is needed to use a deployed build.
 
@@ -23,6 +23,10 @@ One browser tab owns USB control at a time. A second tab can view its own worksp
 The built application caches its UI for offline use after a successful online visit. Updates wait for existing tabs to close; they do not force a reload during a control session. Offline access still requires the same browser profile and previously cached assets.
 
 ## Recordings and calibration
+
+### Sting / Force Balance
+
+Open **Sting / Force Balance** to see all four live HX711 bridge inputs, selectable normal/axial force channels, calibrated force histories, tare, N/lbf/kgf display units, point sampling and CSV export. If no N calibration is active, raw counts remain visible. **Use LabVIEW sting curves (Bridges 2/3)** explicitly loads the installation VI's saved mass calibrations converted to N. Check directional wiring and a known load, then tare unloaded. The VI assigns Normal to strain2 and Axial to strain3; its manual reverses them, so the selections remain editable and persistent. Existing custom calibrations are preserved until replacement. See [sting source evidence and operation](docs/STING.md). No firmware or LabVIEW edits are required.
 
 ### Wind-speed control and measured mapping
 

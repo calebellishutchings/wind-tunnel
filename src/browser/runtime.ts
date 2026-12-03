@@ -14,6 +14,7 @@ import { PersistentWindProfileStore } from '../infrastructure/wind-profile-store
 import publishedWindProfile from '../config/wind-speed.json'
 import { WIND_SWEEP_LIMIT_PERCENT } from '../shared/wind-speed'
 import { z } from 'zod'
+import { stingCsv, stingSamplesSchema } from '../domain/sting'
 
 const canceled = (error: unknown) =>
   error instanceof DOMException && ['AbortError', 'NotFoundError'].includes(error.name)
@@ -184,6 +185,25 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     )
   }
   const api: TunnelApi = {
+    exportStingSamples: (rows) =>
+      result(() =>
+        files(async () => {
+          const validated = stingSamplesSchema.parse(rows)
+          let handle: SaveFileHandle
+          const name = `ENS-sting-${new Date().toISOString().replaceAll(':', '-')}.csv`
+          try {
+            handle = await chooseFile(name, 'csv')
+          } catch (error) {
+            if (canceled(error)) return null
+            throw error
+          }
+          async function* data() {
+            yield stingCsv(validated)
+          }
+          await save(handle, data())
+          return name
+        }),
+      ),
     windAct(action) {
       return result(async () => {
         if (shuttingDown) throw Error('Disconnect is in progress')

@@ -4,6 +4,7 @@ const channelId = z.string().refine((id) => CHANNELS.some((c) => c.id === id), '
 const finite = z.number().finite()
 export const actionSchema = z
   .discriminatedUnion('type', [
+    z.object({ type: z.literal('sting-preset') }).strict(),
     z.object({ type: z.literal('fan-output'), percent: finite.min(0).max(100) }).strict(),
     z.object({ type: z.literal('emergency-stop') }).strict(),
     z.object({ type: z.literal('emergency-reset') }).strict(),

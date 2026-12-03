@@ -1,6 +1,12 @@
 # Validation record
 
-## Current release: commissioned fixed curve v0.8.1 — December 3, 2026
+## Current release: sting force view v0.9.0 — December 3, 2026
+
+Sting / Force Balance now exposes live raw data from all four bridges, selectable normal/axial channels, an explicit archived LabVIEW N-calibration preset, tare, calibrated history, N/lbf/kgf display, point sampling and CSV export. Axis selections persist locally and sampled rows survive navigation. Calibrated histories use acquisition-time values and break on calibration changes; missing/stale/invalid readings cannot produce a force readout or fresh sample. CSV retains N, raw counts, channels, time and calibration versions and uses the existing file-finalization lifecycle. Preset storage is atomic and leaves atmospheric/other calibrations intact.
+
+TypeScript, formatting, production build, 105 offline tests and all 12 headless Edge browser workflows pass. The sting workflow verifies preset application without serial writes, force readout/unit switching, tare, sampling/navigation, CSV and USB loss. Full browser regression coverage also includes the commissioned wind-speed mapping and shutdown workflows. Tests use captured data/native-API fixtures; no physical actuator operation or known-load calibration was performed. Source findings and calibration limitations are documented in [STING.md](STING.md). No firmware or LabVIEW files were changed.
+
+## Previous release: commissioned fixed curve v0.8.1 — December 3, 2026
 
 The real DAQ completed a six-point coarse sweep and two complete 0–70 mph passes at 2 mph intervals using Pitot press1 and 8-second averages. Stop and 4–70 mph confirmation errors were 0.204 mph RMS and 0.646 mph maximum. The 2 mph requests read zero and are marked unsupported. Both raw captures independently confirm the 59% DAC ceiling, final zero acknowledgment and acquisition stop. Full evidence, averaged data and raw-log hashes are in [the commissioning record](WIND-SPEED-2026-12-03.md).
 

@@ -25,11 +25,13 @@ import { CalibrationPage } from './views/Calibration'
 import { Hardware } from './views/Hardware'
 import { Sessions } from './views/Sessions'
 import { SensorPlots } from './views/SensorPlots'
-import { PitotPage, ForceBalancePage } from './views/LabViews'
+import { PitotPage } from './views/LabViews'
 import { CHANNELS } from '../../shared/model'
 import type { OperatorSettings } from '../../shared/operator'
 import { snapshotAirspeed } from '../../domain/measurements'
 import type { PitotAction } from '../../shared/pitot'
+import { StingPage } from './views/Sting'
+import type { StingSample } from '../../domain/sting'
 
 type Page =
   | 'Main'
@@ -55,7 +57,7 @@ const navigation: { name: Page; icon: typeof Activity; section?: string }[] = [
 const titles: Record<Page, string> = {
   Main: 'Wind tunnel control',
   Pitot: 'Pitot controller',
-  'Force Balance': 'Force balance',
+  'Force Balance': 'Sting force balance',
   'Pressure graphs': 'Raw pressure readings',
   'Data Viewer': 'Data viewer',
   'Pressure array': 'Surface pressure array',
@@ -72,6 +74,10 @@ export function App() {
   const [pending, setPending] = useState(false)
   const [pitotPending, setPitotPending] = useState(false)
   const [history, setHistory] = useState<Record<string, TrendPoint[]>>({})
+  const [forceHistory, setForceHistory] = useState<
+    Record<string, (TrendPoint & { version: number })[]>
+  >({})
+  const [stingSamples, setStingSamples] = useState<StingSample[]>([])
   const [settings, setSettings] = useState<OperatorSettings>({
     sources: { pitot: 'press1', ring: 'press2' },
     unit: 'mph',
@@ -106,6 +112,7 @@ export function App() {
       if (sourceVersion !== next.sourceVersion) {
         setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
         setHistory({})
+        setForceHistory({})
         setSpeedHistory({ pitot: [], ring: [] })
         speedSeq.current = {}
         sourceVersion = next.sourceVersion
@@ -117,6 +124,27 @@ export function App() {
             : { ...old, requestedPercent: 0, requestedMph: 0 },
         )
       setSnapshot(next)
+      setForceHistory((old) => {
+        const changed = { ...old }
+        for (const m of Object.values(next.measurements).filter((m) =>
+          m.channelId.startsWith('strain'),
+        )) {
+          const points = old[m.channelId] ?? []
+          if (points.at(-1)?.at === m.receivedAt) continue
+          changed[m.channelId] = [
+            ...points.slice(-118),
+            ...(points.length && points.at(-1)?.version !== m.calibrationVersion
+              ? [{ at: m.receivedAt - 0.01, value: null, version: m.calibrationVersion }]
+              : []),
+            {
+              at: m.receivedAt,
+              value: m.quality === 'good' && m.unit === 'N' ? m.value : null,
+              version: m.calibrationVersion,
+            },
+          ]
+        }
+        return changed
+      })
       const added: Partial<Record<'pitot' | 'ring', TrendPoint>> = {}
       for (const kind of ['pitot', 'ring'] as const) {
         const measurement = next.measurements[sourcesRef.current[kind]]
@@ -231,11 +259,12 @@ export function App() {
             <div key={name}>
               {section && <div className="nav-section">{section}</div>}
               <button
+                aria-label={name}
                 className={`nav-item ${page === name ? 'active' : ''}`}
                 onClick={() => setPage(name)}
               >
                 <Icon size={18} />
-                {name}
+                {name === 'Force Balance' ? 'Sting / Force Balance' : name}
                 {page === name && <span className="nav-active-dot" />}
               </button>
             </div>
@@ -250,7 +279,7 @@ export function App() {
             {s.daq.path ?? 'Select a board in Hardware'} · {s.daq.state}
           </p>
           <div className="version">
-            WEB APP <span>v0.8.1</span>
+            WEB APP <span>v0.9.0</span>
           </div>
         </div>
       </aside>
@@ -405,7 +434,17 @@ export function App() {
               pitotPending={pitotPending || s.disconnecting}
             />
           )}
-          {page === 'Force Balance' && <ForceBalancePage snapshot={s} history={history} />}
+          {page === 'Force Balance' && (
+            <StingPage
+              snapshot={s}
+              history={history}
+              forceHistory={forceHistory}
+              act={act}
+              pending={pending || s.disconnecting}
+              samples={stingSamples}
+              onSamples={setStingSamples}
+            />
+          )}
           {page === 'Pressure graphs' && (
             <SensorPlots
               channels={CHANNELS.filter(

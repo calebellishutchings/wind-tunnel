@@ -1,6 +1,7 @@
 import type { PitotAction, PitotState } from './pitot'
 import type { SessionSummary } from './storage'
 import type { WindSpeedAction, WindSpeedState } from './wind-speed'
+import type { StingSample } from '../domain/sting'
 export type BankId = 2 | 3 | 4 | 5 | 6
 export type Quality = 'good' | 'invalid' | 'stale' | 'missing'
 export type DataMode = 'hardware'
@@ -145,6 +146,7 @@ export interface PortInfo {
   productId?: string
 }
 export type Action =
+  | { type: 'sting-preset' }
   | { type: 'fan-output'; percent: number }
   | { type: 'emergency-stop' }
   | { type: 'emergency-reset' }
@@ -162,6 +164,7 @@ export type Action =
   | { type: 'reset-calibration'; channelId: string }
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 export interface TunnelApi {
+  exportStingSamples(rows: StingSample[]): Promise<Result<string | null>>
   windAct(action: WindSpeedAction): Promise<Result>
   exportWindProfile(): Promise<Result<string | null>>
   importWindProfile(): Promise<Result>
