@@ -1767,7 +1767,8 @@ p {
   position: relative;
   padding: 0 10px;
 }
-.console-tabs button.active {
+.console-tabs button.active,
+.console-tabs button.active:hover {
   color: #2d64c8;
   background: #f8f9fb;
 }

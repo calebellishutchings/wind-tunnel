@@ -151,7 +151,7 @@ export function Home({
           >
             <i />
             {!connected
-              ? 'Stopped · disconnected'
+              ? 'Stopped'
               : s.fan.status === 'sending'
                 ? 'Updating…'
                 : (confirmed ?? 0) > 0
