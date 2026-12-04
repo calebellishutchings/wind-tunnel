@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useEffect, useState } from 'react'
 import type { Result, Snapshot } from '../../../shared/model'
 import { CHANNELS } from '../../../shared/model'
@@ -60,7 +61,7 @@ export function WindCalibrationPanel({
         )}
         <summary>
           {profile?.curve
-            ? `${profile.fitPass !== undefined ? 'Fixed measured' : 'Coarse linear'} mapping · ${profile.minMph ?? 0}–${profile.curve.maxMph.toFixed(1)} mph + Stop · ${profile.channelId}`
+            ? `${profile.fitPass !== undefined ? 'Fixed measured' : 'Coarse linear'} mapping · ${profile.minMph ?? 0}–${profile.curve.maxMph.toFixed(1)} mph + Stop · ${channelLabel(profile.channelId)}`
             : 'Set up the coarse and 2 mph calibration sweeps'}
         </summary>
         <p className="help-text">
@@ -81,8 +82,7 @@ export function WindCalibrationPanel({
             >
               {CHANNELS.filter((c) => c.unit === 'Pa').map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.id === 'press1' ? 'Pitot · ' : c.id === 'press2' ? 'Central ring · ' : ''}
-                  {c.name} ({c.id})
+                  {c.name === channelLabel(c.id) ? c.name : `${c.name} (${channelLabel(c.id)})`}
                 </option>
               ))}
             </select>

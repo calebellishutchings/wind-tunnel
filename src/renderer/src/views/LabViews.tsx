@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useState } from 'react'
 import { CHANNELS, type Snapshot } from '../../../shared/model'
 import type { OperatorSettings } from '../../../shared/operator'
@@ -37,7 +38,7 @@ export function PitotPage({
         />
         <Panel
           title="Pitot measurement"
-          subtitle={`Source ${settings.sources.pitot} · verify physical tubing`}
+          subtitle={`Source ${channelLabel(settings.sources.pitot)} · verify physical tubing`}
         >
           <div className="airspeed-value">
             {format(result ? speedIn(result.speed, settings.unit) : null)}{' '}

@@ -69,7 +69,7 @@ export function AcquisitionPanel({
         Apply temperature
       </button>
       <div className="detail-line">
-        <span>Atmospheric pressure</span>
+        <span>abs_pressure</span>
         <strong data-testid="atmospheric-pressure">
           {s.airspeedAtmosphere
             ? `${s.airspeedAtmosphere.value?.toFixed(3)} kPa`

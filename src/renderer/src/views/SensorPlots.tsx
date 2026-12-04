@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Channel, Snapshot } from '../../../shared/model'
@@ -65,14 +66,14 @@ export function SensorPlots({
             <label key={c.id} className={selected.includes(c.id) ? 'selected' : ''}>
               <input
                 type="checkbox"
-                aria-label={`Plot ${c.id}`}
+                aria-label={`Plot ${channelLabel(c.id)}`}
                 checked={selected.includes(c.id)}
                 onChange={() => toggle(c.id)}
               />
               <i style={{ background: seriesColor(i) }} />
               <span>
                 {c.name}
-                <small>{c.id}</small>
+                <small>{channelLabel(c.id)}</small>
               </span>
               <strong>
                 {m?.rawSpecial ?? format(m?.raw, 1)} <small>{c.unit}</small>
@@ -96,7 +97,7 @@ export function SensorPlots({
               unit={group[0]!.unit}
               series={group.map((c) => ({
                 id: c.id,
-                label: c.id,
+                label: channelLabel(c.id),
                 color: seriesColor(channels.indexOf(c)),
                 points: history[c.id] ?? [],
               }))}

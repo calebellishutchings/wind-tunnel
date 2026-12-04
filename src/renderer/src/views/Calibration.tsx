@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useState } from 'react'
 import { Check, Info } from 'lucide-react'
 import {
@@ -95,7 +96,7 @@ export function CalibrationPage({
             >
               {CHANNELS.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.id})
+                  {c.name === channelLabel(c.id) ? c.name : `${c.name} (${channelLabel(c.id)})`}
                 </option>
               ))}
             </select>
@@ -138,7 +139,7 @@ export function CalibrationPage({
         <div className="secondary-column">
           <Panel
             title="Current calibration"
-            subtitle={`${channelId} · version ${calibration?.version ?? 0}`}
+            subtitle={`${channelLabel(channelId)} · version ${calibration?.version ?? 0}`}
           >
             <div className="calibration-equation">
               y = {format(calibration?.scale ?? 1, 5)} x + {format(calibration?.offset ?? 0, 5)}

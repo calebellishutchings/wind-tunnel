@@ -54,7 +54,7 @@ export const CHANNELS: Channel[] = [
   })),
   {
     id: 'abs_pressure',
-    name: 'Atmospheric pressure',
+    name: 'abs_pressure',
     bank: 4,
     index: 0,
     unit: 'kPa',
@@ -62,7 +62,7 @@ export const CHANNELS: Channel[] = [
   },
   ...Array.from({ length: 4 }, (_, i): Channel => ({
     id: `press${i + 1}`,
-    name: `Differential ${i + 1}`,
+    name: i === 0 ? 'pitot' : i === 1 ? 'central_ring' : `Differential ${i + 1}`,
     bank: 5,
     index: i,
     unit: 'Pa',
@@ -77,6 +77,10 @@ export const CHANNELS: Channel[] = [
     group: 'Array',
   })),
 ]
+/** Visible channel names; IDs remain stable for stored calibration and protocol compatibility. */
+export function channelLabel(id: string): string {
+  return id === 'press1' ? 'pitot' : id === 'press2' ? 'central_ring' : id
+}
 /** Keep canonical units stable; bridge counts can be calibrated into force. */
 export function allowedCalibrationUnits(channelId: string): string[] {
   const channel = CHANNELS.find((entry) => entry.id === channelId)
@@ -95,6 +99,8 @@ export interface Measurement {
   receivedAt: number
   sequence: number
   calibrationVersion: number
+  pressureTareOffset?: number
+  pressureTareVersion?: number
 }
 export interface Calibration {
   channelId: string
@@ -146,6 +152,7 @@ export interface PortInfo {
   productId?: string
 }
 export type Action =
+  | { type: 'pressure-tare'; scope: 'array' | 'sources' }
   | { type: 'sting-preset' }
   | { type: 'fan-output'; percent: number }
   | { type: 'emergency-stop' }

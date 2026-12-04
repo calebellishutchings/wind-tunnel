@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest'
+import { PressureTare } from '../src/domain/pressure-tare'
+import { TunnelService } from '../src/main/tunnel-service'
+import { encodeFrame } from '../src/domain/protocol'
+import type { Calibration } from '../src/shared/model'
+import { FakeTransport, connect } from './helpers'
+
+it('averages the preceding three seconds and replaces, rather than accumulates, the constant', () => {
+  const tare = new PressureTare()
+  for (let at = 0; at <= 4000; at += 100)
+    tare.record('press1', { at, value: at / 100, calibrationVersion: 0 })
+  expect(tare.tare(['press1'], 4000, 1000)).toEqual({ press1: 25 })
+  expect(tare.offset('press1')).toBe(25)
+  for (let at = 4100; at <= 7100; at += 100)
+    tare.record('press1', { at, value: 80, calibrationVersion: 0 })
+  expect(tare.tare(['press1'], 7100, 1000)).toEqual({ press1: 80 })
+  expect(tare.version('press1')).toBe(2)
+})
+
+it('rejects insufficient, stale, interrupted, invalid and newly calibrated windows without partial changes', () => {
+  const tare = new PressureTare()
+  for (let at = 0; at <= 3000; at += 100) {
+    tare.record('array1', { at, value: 12, calibrationVersion: 0 })
+    tare.record('array2', { at, value: at === 1500 ? null : 20, calibrationVersion: 0 })
+  }
+  expect(() => tare.tare(['array1', 'array2'], 3000, 1000)).toThrow('invalid pressure')
+  expect(tare.offset('array1')).toBe(0)
+  expect(() => tare.tare(['array1'], 4200, 1000)).toThrow('stale or interrupted')
+  tare.record('array1', { at: 4300, value: 20, calibrationVersion: 0 })
+  expect(() => tare.tare(['array1'], 4300, 1000)).toThrow('stale or interrupted')
+  tare.record('array1', { at: 4400, value: 20, calibrationVersion: 1 })
+  expect(() => tare.tare(['array1'], 4400, 1000)).toThrow('3 seconds')
+  tare.record('array3', { at: 0, value: 2, calibrationVersion: 0 })
+  tare.record('array3', { at: 10000, value: 3, calibrationVersion: 0 })
+  expect(() => tare.tare(['array3'], 10000, 30000)).toThrow('stale or interrupted')
+  tare.clearHistory()
+  expect(() => tare.tare(['array1'], 4500, 1000)).toThrow('3 seconds')
+})
+
+it('integrates separate pressure constants without serial commands, changed slopes, or zeroing atmospheric pressure', async () => {
+  const transport = new FakeTransport()
+  const calibrations: Record<string, Calibration> = {
+    press1: { channelId: 'press1', scale: 2, offset: 5, version: 7, unit: 'Pa' },
+  }
+  const service = new TunnelService(
+    {
+      load: async () => calibrations,
+      save: async () => {
+        throw Error('Tare must not rewrite calibration')
+      },
+    },
+    { transportFactory: () => transport, commandSpacingMs: 0 },
+  )
+  await service.initialize()
+  await service.act(connect)
+  try {
+    const now = Date.now()
+    for (let i = 0; i <= 31; i++) {
+      const at = now - 3100 + i * 100
+      service.ingest(encodeFrame(4, [101.325], i * 100000), at)
+      service.ingest(encodeFrame(5, [10, 20, 30, 40], i * 100000), at)
+      service.ingest(
+        encodeFrame(
+          6,
+          Array.from({ length: 24 }, (_, n) => n + 10),
+          i * 100000,
+        ),
+        at,
+      )
+    }
+    const before = transport.writes.length
+    await service.act({ type: 'pressure-tare', scope: 'sources' })
+    let s = service.snapshot()
+    expect(s.measurements.press1).toMatchObject({
+      raw: 10,
+      value: 0,
+      pressureTareOffset: 25,
+      calibrationVersion: 7,
+    })
+    expect(s.measurements.press2).toMatchObject({ raw: 20, value: 0 })
+    expect(s.measurements.press3?.value).toBe(30)
+    expect(s.measurements.abs_pressure?.value).toBeCloseTo(101.325, 3)
+    expect(s.measurements.array1?.value).toBe(10)
+    await service.act({ type: 'pressure-tare', scope: 'array' })
+    s = service.snapshot()
+    for (let i = 1; i <= 24; i++) expect(s.measurements[`array${i}`]?.value).toBe(0)
+    expect(s.calibrations).toEqual(calibrations)
+    expect(transport.writes).toHaveLength(before)
+  } finally {
+    await service.dispose()
+  }
+})

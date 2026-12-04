@@ -1,5 +1,6 @@
 import {
   CHANNELS,
+  channelLabel,
   type Action,
   type Calibration,
   type Diagnostic,
@@ -19,6 +20,7 @@ import { FanRequestSupersededError } from '../domain/fan'
 import { PitotService } from './pitot-service'
 import { pitotActionSchema } from '../shared/pitot'
 import { calibrationSchema } from '../shared/calibration'
+import { PressureTare, PRESSURE_TARE_WINDOW_MS } from '../domain/pressure-tare'
 import { stingCalibration } from '../domain/sting'
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -43,6 +45,7 @@ export class TunnelService {
   private decoder = new DaqDecoder()
   private clock = new DeviceClock()
   private measurements: Record<string, Measurement> = {}
+  private pressureTare = new PressureTare()
   private lastGoodAtmosphere: Measurement | null = null
   private pressureSettlingUntil: number | null = null
   private calibrations: Record<string, Calibration> = {}
@@ -177,7 +180,16 @@ export class TunnelService {
       for (const channel of CHANNELS.filter((c) => c.bank === packet.bank)) {
         const raw = packet.values[channel.index]!
         const calibration = this.calibration(channel.id)
-        const value = transform(raw, calibration)
+        const baseValue = transform(raw, calibration)
+        const differential = channel.unit === 'Pa'
+        if (differential && this.acquisition === 'running')
+          this.pressureTare.record(channel.id, {
+            at: receivedAt,
+            value: baseValue,
+            calibrationVersion: calibration.version,
+          })
+        const tareOffset = differential ? this.pressureTare.offset(channel.id) : 0
+        const value = baseValue === null ? null : baseValue - tareOffset
         const measurement: Measurement = {
           channelId: channel.id,
           raw: Number.isFinite(raw) ? raw : null,
@@ -192,6 +204,12 @@ export class TunnelService {
           receivedAt,
           sequence: ++this.sequence,
           calibrationVersion: calibration.version,
+          ...(differential
+            ? {
+                pressureTareOffset: tareOffset,
+                pressureTareVersion: this.pressureTare.version(channel.id),
+              }
+            : {}),
         }
         this.measurements[channel.id] = measurement
         if (
@@ -321,6 +339,7 @@ export class TunnelService {
       case 'acquisition':
         if (action.running && this.clockFault)
           throw new Error('Device clock fault. Restart the application to begin a new session.')
+        this.pressureTare.clearHistory()
         this.periodMs = action.periodMs
         if (!this.transport || this.daq.state !== 'connected')
           throw new Error('Connect a DAQ port from Hardware first')
@@ -345,6 +364,40 @@ export class TunnelService {
           offset: -measurement.raw * old.scale,
           version: old.version + 1,
         })
+        break
+      }
+      case 'pressure-tare': {
+        if (this.acquisition !== 'running')
+          throw Error('Start pressure acquisition and collect 3 seconds before tare.')
+        const ids =
+          action.scope === 'array'
+            ? CHANNELS.filter((c) => c.bank === 6).map((c) => c.id)
+            : ['press1', 'press2']
+        const offsets = this.pressureTare.tare(
+          ids,
+          Date.now(),
+          Math.max(1000, Math.min(1500, this.periodMs * 1.5)),
+        )
+        for (const id of ids) {
+          const m = this.measurements[id]!
+          const base = m.raw === null ? null : transform(m.raw, this.calibration(id))
+          this.measurements[id] = {
+            ...m,
+            value: base === null ? null : base - offsets[id]!,
+            pressureTareOffset: offsets[id],
+            pressureTareVersion: this.pressureTare.version(id),
+          }
+        }
+        this.recorder.append({
+          type: 'pressure-tare',
+          at: Date.now(),
+          windowMs: PRESSURE_TARE_WINDOW_MS,
+          offsets,
+        })
+        this.diagnostic(
+          'info',
+          `${action.scope === 'array' ? 'All 24 backpack pressures' : 'pitot and central_ring'} tared from the previous 3 seconds. abs_pressure unchanged.`,
+        )
         break
       }
       case 'sting-preset': {
@@ -391,11 +444,12 @@ export class TunnelService {
     const next = { ...this.calibrations, [calibration.channelId]: calibration }
     await this.settings.save(next)
     this.calibrations = next
+    this.pressureTare.resetChannel(calibration.channelId)
     if (calibration.channelId === 'abs_pressure') this.lastGoodAtmosphere = null
     this.recorder.append({ type: 'calibration', at: Date.now(), calibration })
     this.diagnostic(
       'info',
-      `${calibration.channelId} calibration v${calibration.version} saved for future samples.`,
+      `${channelLabel(calibration.channelId)} calibration v${calibration.version} saved for future samples.`,
     )
   }
   private requireSourceSwitch(): void {
@@ -403,6 +457,7 @@ export class TunnelService {
   }
   private resetSource(): void {
     this.sourceVersion++
+    this.pressureTare = new PressureTare()
     this.acquisition = 'stopped'
     this.measurements = {}
     this.lastGoodAtmosphere = null
@@ -463,6 +518,7 @@ export class TunnelService {
     }
   }
   private markDisconnected(): void {
+    this.pressureTare.clearHistory()
     this.fan.reset()
     this.acquisition = 'stopped'
     for (const measurement of Object.values(this.measurements)) measurement.quality = 'stale'

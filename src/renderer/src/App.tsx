@@ -11,8 +11,8 @@ import {
 } from 'lucide-react'
 import type { Action, Result, Snapshot } from '../../shared/model'
 import type { TrendPoint } from './TrendChart'
-import { Panel } from './components/ui'
-import { PressureGrid, ChannelTable } from './views/Measurements'
+import { ChannelTable } from './views/Measurements'
+import { PressureArray, PressureGraphs } from './views/Pressure'
 import { Home, HomeSettings, RecordIcon, targetError } from './views/Home'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Toast } from './components/Toast'
@@ -87,6 +87,9 @@ export function App() {
   const [pending, setPending] = useState(false)
   const [pitotPending, setPitotPending] = useState(false)
   const [history, setHistory] = useState<Record<string, TrendPoint[]>>({})
+  const [pressureHistory, setPressureHistory] = useState<
+    Record<string, (TrendPoint & { version: string })[]>
+  >({})
   const [forceHistory, setForceHistory] = useState<
     Record<string, (TrendPoint & { version: number })[]>
   >({})
@@ -144,6 +147,7 @@ export function App() {
         setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
         setHistory({})
         setForceHistory({})
+        setPressureHistory({})
         setSpeedHistory({ pitot: [], ring: [] })
         speedSeq.current = {}
         sourceVersion = next.sourceVersion
@@ -163,6 +167,22 @@ export function App() {
             : { ...old, requestedPercent: 0, requestedMph: 0 },
         )
       setSnapshot(next)
+      setPressureHistory((old) => {
+        const changed = { ...old }
+        for (const m of Object.values(next.measurements).filter(
+          (m) => m.unit === 'Pa' || m.channelId === 'abs_pressure',
+        )) {
+          const version = `${m.calibrationVersion}:${m.pressureTareVersion ?? 0}`
+          const previous = old[m.channelId] ?? []
+          const points = previous.at(-1)?.version === version ? previous : []
+          if (points.at(-1)?.at === m.receivedAt) continue
+          changed[m.channelId] = [
+            ...points.slice(-119),
+            { at: m.receivedAt, value: m.quality === 'good' ? m.value : null, version },
+          ]
+        }
+        return changed
+      })
       setForceHistory((old) => {
         const changed = { ...old }
         for (const m of Object.values(next.measurements).filter((m) =>
@@ -392,7 +412,9 @@ export function App() {
           </button>
         ))}
       </nav>
-      <main className={`console-workspace ${page === 'Main' ? 'is-home' : ''}`}>
+      <main
+        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''}`}
+      >
         {s.emergencyStopped && (
           <div role="alert" className="emergency-banner">
             <strong>EMERGENCY STOP — NONZERO OUTPUT BLOCKED</strong>
@@ -419,6 +441,29 @@ export function App() {
                     : page}
             </h1>
             <div>
+              {(page === 'Pressure array' || page === 'Pressure graphs') && (
+                <button
+                  disabled={
+                    pending ||
+                    s.disconnecting ||
+                    s.daq.state !== 'connected' ||
+                    s.acquisition !== 'running'
+                  }
+                  onClick={() =>
+                    void run(
+                      () =>
+                        window.tunnel.act({
+                          type: 'pressure-tare',
+                          scope: page === 'Pressure array' ? 'array' : 'sources',
+                        }),
+                      'Pressure tare applied from the previous 3 seconds.',
+                    )
+                  }
+                  title="Subtract each channel’s average from the previous 3 seconds"
+                >
+                  Tare
+                </button>
+              )}
               <button
                 aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
                 onClick={openPageSettings}
@@ -479,16 +524,7 @@ export function App() {
           />
         )}
         {page === 'Pressure graphs' && (
-          <SensorPlots
-            channels={CHANNELS.filter(
-              (c) => c.group === 'Pressure' || c.group === 'Array' || c.group === 'Atmosphere',
-            )}
-            history={history}
-            snapshot={s}
-            title="Raw pressure sensor selection"
-            popupSettings
-            settingsHost={pageSettingsHost}
-          />
+          <PressureGraphs snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
         )}
         {page === 'Data Viewer' && (
           <>
@@ -502,27 +538,7 @@ export function App() {
           </>
         )}
         {page === 'Pressure array' && (
-          <>
-            <Panel
-              title="Backpack differential pressures"
-              subtitle="Three banks of eight taps · physical channel order and polarity await verification"
-            >
-              <PressureGrid snapshot={s} />
-              <p className="panel-note">
-                Zeros are retained as measured. Invalid and stale readings remain visible through
-                their quality flags.
-              </p>
-            </Panel>
-            <SensorPlots
-              channels={CHANNELS.filter((c) => c.bank === 6)}
-              history={history}
-              snapshot={s}
-              title="24 pressure array graphs"
-              popupSettings
-              settingsHost={pageSettingsHost}
-              initiallyAll
-            />
-          </>
+          <PressureArray snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
         )}
       </main>
       {(error || notice) && (

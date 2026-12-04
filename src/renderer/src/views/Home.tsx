@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { CirclePlay, Square, Settings, Download } from 'lucide-react'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
@@ -186,7 +187,7 @@ export function Home({
               <div key={kind} className={kind} title={airspeedStatus(s, settings.sources[kind])}>
                 <strong>
                   <i />
-                  {kind === 'ring' ? 'Central Ring' : 'Pitot'}
+                  {kind === 'ring' ? 'central_ring' : 'pitot'}
                 </strong>
                 <div data-testid={`${kind}-airspeed`}>
                   {format(result ? speedIn(result.speed, settings.unit) : null)}{' '}
@@ -418,10 +419,10 @@ export function HomeSettings({
         </label>
         {(['pitot', 'ring'] as const).map((kind) => (
           <label key={kind} className="field">
-            {kind === 'pitot' ? 'Pitot' : 'Central ring'} pressure source
+            {kind === 'pitot' ? 'pitot' : 'central_ring'} pressure source
             <select
               disabled={enabled}
-              aria-label={`${kind} pressure source`}
+              aria-label={`${kind === 'ring' ? 'central_ring' : 'pitot'} pressure source`}
               value={settings.sources[kind]}
               onChange={(e) =>
                 onSettings({
@@ -432,7 +433,7 @@ export function HomeSettings({
             >
               {CHANNELS.filter((c) => c.unit === 'Pa').map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.id})
+                  {c.name === channelLabel(c.id) ? c.name : `${c.name} (${channelLabel(c.id)})`}
                 </option>
               ))}
             </select>

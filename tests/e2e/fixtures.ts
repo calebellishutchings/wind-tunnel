@@ -14,6 +14,8 @@ declare global {
       cancelChooser: boolean
       calibration: string
       windModel: boolean
+      pressureModel: boolean
+      pressureValues: { pitot: number; ring: number; arrayBase: number; invalidTap: number | null }
       loseDaq(): void
     }
   }
@@ -61,6 +63,8 @@ export async function fixtureBrowser(page: Page): Promise<void> {
         chooserCalls: 0,
         calibration: '{}',
         windModel: false,
+        pressureModel: false,
+        pressureValues: { pitot: 12, ring: 20, arrayBase: 3, invalidTap: null },
         loseDaq: () => {},
       }
       window.fixture = state
@@ -125,7 +129,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
               clearInterval(this.timer)
               this.timer = setInterval(
                 () => {
-                  if (state.windModel) {
+                  if (state.windModel || state.pressureModel) {
                     this.micros += 100000
                     const frame = (bank: number, values: number[]) => {
                       const bytes = new Uint8Array(5 + values.length * 4)
@@ -134,6 +138,18 @@ export async function fixtureBrowser(page: Page): Promise<void> {
                       values.forEach((v, i) => view.setFloat32(1 + i * 4, v, true))
                       view.setUint32(1 + values.length * 4, this.micros, true)
                       this.emit(bytes)
+                    }
+                    if (state.pressureModel) {
+                      const p = state.pressureValues
+                      frame(4, [101.325])
+                      frame(5, [p.pitot, p.ring, 30, 40])
+                      frame(
+                        6,
+                        Array.from({ length: 24 }, (_, i) =>
+                          p.invalidTap === i + 1 ? NaN : p.arrayBase + i,
+                        ),
+                      )
+                      return
                     }
                     const mph =
                       Math.max(0, this.fanPercent * 1.3 - 3) +
@@ -147,7 +163,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
                   if (this.index < frames.length) this.emit(new Uint8Array(frames[this.index++]!))
                   else clearInterval(this.timer)
                 },
-                state.windModel ? 100 : 20,
+                state.windModel || state.pressureModel ? 100 : 20,
               )
             }
             return

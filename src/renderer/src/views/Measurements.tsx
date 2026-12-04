@@ -1,3 +1,4 @@
+import { channelLabel } from '../../../shared/model'
 import { useState } from 'react'
 import { CHANNELS, type Snapshot } from '../../../shared/model'
 import { Panel, QualityBadge, format, valid } from '../components/ui'
@@ -75,7 +76,7 @@ export function ChannelTable({ snapshot }: { snapshot: Snapshot }) {
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    <small>{c.id}</small>
+                    <small>{channelLabel(c.id)}</small>
                   </td>
                   <td>{c.group}</td>
                   <td className="numeric">{m?.rawSpecial ?? format(m?.raw, 3)}</td>

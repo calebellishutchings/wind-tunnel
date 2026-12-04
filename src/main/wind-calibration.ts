@@ -6,7 +6,7 @@ import {
   windProfileCompatible,
 } from '../domain/wind-speed'
 import type { Snapshot } from '../shared/model'
-import { CHANNELS } from '../shared/model'
+import { CHANNELS, channelLabel } from '../shared/model'
 import {
   WIND_SWEEP_LIMIT_PERCENT,
   windPassComplete,
@@ -168,7 +168,7 @@ export class WindCalibration {
     const prior = structuredClone(profile)
     const pitotPosition = JSON.stringify(s.pitot.position)
     this.io.log(
-      `Wind calibration ${options.phase} started: ${options.channelId}, 59% maximum, ${options.averagingSeconds} s averaging.`,
+      `Wind calibration ${options.phase} started: ${channelLabel(options.channelId)}, 59% maximum, ${options.averagingSeconds} s averaging.`,
     )
     void this.run(token, prior, pitotPosition).catch((error) => this.io.log(String(error)))
   }
