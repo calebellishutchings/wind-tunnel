@@ -14,14 +14,18 @@ export function CalibrationPage({
   act,
   pending,
   reportError,
+  initialChannel = 'strain2',
 }: {
+  initialChannel?: string
   snapshot: Snapshot
   act: (action: Action) => unknown
   pending: boolean
   reportError: (message: string) => void
 }) {
-  const [channelId, setChannelId] = useState('strain2')
-  const [unit, setUnit] = useState('N')
+  const [channelId, setChannelId] = useState(initialChannel)
+  const [unit, setUnit] = useState(
+    CHANNELS.find((c) => c.id === initialChannel)?.unit === 'Pa' ? 'Pa' : 'N',
+  )
   const [pointsText, setPointsText] = useState('')
   const measurement = snapshot.measurements[channelId]
   const calibration = snapshot.calibrations[channelId]

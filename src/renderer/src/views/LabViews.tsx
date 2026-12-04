@@ -14,7 +14,9 @@ export function PitotPage({
   history,
   pitotAct,
   pitotPending,
+  settingsHost,
 }: {
+  settingsHost?: HTMLElement | null
   snapshot: Snapshot
   settings: OperatorSettings
   onSettings: (s: OperatorSettings) => void
@@ -63,6 +65,8 @@ export function PitotPage({
         snapshot={s}
         initiallyAll
         title="Raw Pitot pressure"
+        popupSettings
+        settingsHost={settingsHost}
       />
     </>
   )

@@ -1,6 +1,12 @@
 # Validation record
 
-## Current release: sting force view v0.9.0 — December 3, 2026
+## Current release: reference console redesign v0.10.0 — December 3, 2026
+
+The reference map is in [INTERFACE.md](INTERFACE.md). Home uses the supplied charcoal/gray/blue/green visual design, horizontal tabs, live speed control with explicit Start/Stop, time-windowed dual speed traces and recording. DAQ and per-tab settings use dismissible native modal dialogs; notifications use the browser top layer and animate downwards. The DAQ auto-connects only when exactly one matching previously authorized device is present. No nonzero output resumes after reconnect.
+
+Validation uses production browser services and native API fixtures, not physical hardware. The regression suite checks the three reference Home states, mobile width, focus restoration and backdrop/Escape close, live percentage/mph edits, latest-target coalescing, Stop invalidation, all pressure/force/Pitot/calibration/recording workflows, USB loss, multi-tab locking, offline startup and virtual calibration sweeps. The commissioned wind-speed curve, firmware and LabVIEW are unchanged.
+
+## Previous release: sting force view v0.9.0 — December 3, 2026
 
 Sting / Force Balance now exposes live raw data from all four bridges, selectable normal/axial channels, an explicit archived LabVIEW N-calibration preset, tare, calibrated history, N/lbf/kgf display, point sampling and CSV export. Axis selections persist locally and sampled rows survive navigation. Calibrated histories use acquisition-time values and break on calibration changes; missing/stale/invalid readings cannot produce a force readout or fresh sample. CSV retains N, raw counts, channels, time and calibration versions and uses the existing file-finalization lifecycle. Preset storage is atomic and leaves atmospheric/other calibrations intact.
 

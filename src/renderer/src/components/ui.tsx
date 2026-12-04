@@ -28,7 +28,7 @@ export function Panel({
     <section className={`panel ${className}`}>
       <div className="panel-heading">
         <div>
-          <h2>{title}</h2>
+          <h2 title={subtitle}>{title}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
         {action}

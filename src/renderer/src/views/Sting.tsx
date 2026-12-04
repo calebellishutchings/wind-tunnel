@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
 import { forceIn, measuredForce, type ForceUnit, type StingSample } from '../../../domain/sting'
 import { Panel, QualityBadge, format } from '../components/ui'
@@ -30,7 +31,9 @@ export function StingPage({
   pending,
   samples,
   onSamples,
+  settingsHost,
 }: {
+  settingsHost?: HTMLElement | null
   snapshot: Snapshot
   history: Record<string, TrendPoint[]>
   forceHistory: Record<string, TrendPoint[]>
@@ -89,7 +92,7 @@ export function StingPage({
       setExporting(false)
     }
   }
-  return (
+  const configuration = (
     <>
       <Panel title="Sting measurements" subtitle="Live bridge readings · normal and axial force">
         <p className="help-text">
@@ -128,6 +131,38 @@ export function StingPage({
           you explicitly replace them.
         </p>
       </Panel>
+      <div className="mapping-fields">
+        {(['normal', 'axial'] as const).map((axis) => (
+          <label className="field" key={axis}>
+            {axis === 'normal' ? 'Normal' : 'Axial'} bridge
+            <select
+              aria-label={`${axis === 'normal' ? 'Normal' : 'Axial'} force source`}
+              value={axes[axis]}
+              onChange={(e) =>
+                choose(
+                  axis === 'normal' ? e.target.value : axes.normal,
+                  axis === 'axial' ? e.target.value : axes.axial,
+                )
+              }
+            >
+              {CHANNELS.filter((c) => c.bank === 2).map((c) => (
+                <option
+                  key={c.id}
+                  value={c.id}
+                  disabled={c.id === axes[axis === 'normal' ? 'axial' : 'normal']}
+                >
+                  {c.name} ({c.id})
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+    </>
+  )
+  return (
+    <>
+      {settingsHost && createPortal(configuration, settingsHost)}
       <div className="two-columns">
         {(['normal', 'axial'] as const).map((axis, i) => {
           const id = axes[axis],
@@ -140,29 +175,6 @@ export function StingPage({
               title={`${label} force`}
               subtitle={`${id} · ${m?.unit === 'N' ? 'saved N calibration' : 'raw counts — calibration required'}`}
             >
-              <label className="field">
-                Bridge channel
-                <select
-                  aria-label={`${label} force source`}
-                  value={id}
-                  onChange={(e) =>
-                    choose(
-                      axis === 'normal' ? e.target.value : axes.normal,
-                      axis === 'axial' ? e.target.value : axes.axial,
-                    )
-                  }
-                >
-                  {CHANNELS.filter((c) => c.bank === 2).map((c) => (
-                    <option
-                      key={c.id}
-                      value={c.id}
-                      disabled={c.id === axes[axis === 'normal' ? 'axial' : 'normal']}
-                    >
-                      {c.name} ({c.id})
-                    </option>
-                  ))}
-                </select>
-              </label>
               <div className="airspeed-value" data-testid={`sting-${axis}`}>
                 {format(value === null ? null : forceIn(value, unit), 3)} <span>{unit}</span>
               </div>
@@ -201,7 +213,7 @@ export function StingPage({
           series={(['normal', 'axial'] as const).map((axis, i) => ({
             id: axis,
             label: i ? 'Axial' : 'Normal',
-            color: i ? '#bf8240' : '#087f75',
+            color: i ? '#407fd5' : '#009e88',
             points: (forceHistory[axes[axis]] ?? []).map((p) => ({
               ...p,
               value: p.value === null ? null : forceIn(p.value, unit),
@@ -281,6 +293,8 @@ export function StingPage({
         snapshot={s}
         initiallyAll
         title="Raw sting bridge history"
+        popupSettings
+        settingsHost={settingsHost}
       />
     </>
   )

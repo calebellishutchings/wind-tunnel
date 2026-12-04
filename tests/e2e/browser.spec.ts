@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { fixtureBrowser, connectDaq } from './fixtures'
+import { fixtureBrowser, connectDaq, settings, closeSettings, percentage } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
   await fixtureBrowser(page)
   await page.goto('./')
-  await expect(
-    page.getByRole('heading', { name: 'Wind tunnel control', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tunnel controls', exact: true })).toBeVisible()
 })
 
 test('all channels, original UI workflows, durable recording, CSV and acknowledged Disconnect', async ({
@@ -19,38 +17,46 @@ test('all channels, original UI workflows, durable recording, CSV and acknowledg
       window.tunnel.snapshot().then((s) => Object.keys(s.measurements).length),
     ),
   ).toBe(0)
-  await expect(page.getByRole('button', { name: 'Record session', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Record data', exact: true })).toBeDisabled()
   await connectDaq(page)
   await expect
     .poll(() =>
       page.evaluate(() => window.tunnel.snapshot().then((s) => Object.keys(s.measurements).length)),
     )
     .toBe(37)
-  await page.getByRole('button', { name: 'Main', exact: true }).click()
-  await page.getByRole('button', { name: 'Switch to percentage', exact: true }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await percentage(page)
   await page.getByLabel('Fan percentage value').fill('5')
-  await page.getByRole('button', { name: 'Apply 5.0%', exact: true }).click()
+  await page.getByRole('button', { name: 'Start tunnel', exact: true }).click()
   await expect(page.getByTestId('fan-confirmed')).toContainText('5.0% · 0.150 V')
   await expect(page.getByTestId('pitot-airspeed')).not.toContainText('—')
+  await settings(page, 'General', 'Home')
   await page.getByLabel('Wind speed unit').selectOption('m/s')
+  await closeSettings(page)
   await expect(page.getByTestId('pitot-airspeed')).toContainText('m/s')
-  await expect(page.getByLabel('Fan percentage value')).toHaveValue('5')
+  await expect(page.getByLabel('Fan percentage value')).toHaveValue('5.0')
   await page.screenshot({ path: 'test-results/web-live-main.png', fullPage: true })
-  await page.getByRole('button', { name: 'Pressure graphs', exact: true }).click()
+  await page.getByRole('button', { name: 'Pressure Graphs', exact: true }).click()
+  await settings(page, 'General', 'Pressure graphs')
   await page.getByRole('button', { name: 'All sensors', exact: true }).click()
   await expect(page.locator('.sensor-picker input:checked')).toHaveCount(29)
+  await closeSettings(page)
   await expect(page.locator('.sensor-plot')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Pressure array', exact: true }).click()
+  await page.getByRole('button', { name: 'Pressure Array', exact: true }).click()
+  await settings(page, 'General', 'Pressure array')
   await expect(page.locator('.sensor-picker input:checked')).toHaveCount(24)
-  await page.getByRole('button', { name: 'Data Viewer', exact: true }).click()
+  await closeSettings(page)
+  await settings(page, 'Data Viewer')
   await expect(page.locator('tbody tr')).toHaveCount(37)
   await expect(page.locator('tbody tr').filter({ hasText: 'temp1' })).toContainText('NaN')
-  await page.getByRole('button', { name: 'Record session', exact: true }).click()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
+  await page.getByRole('button', { name: 'Record data', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.recording.rows)))
     .toBeGreaterThan(37)
-  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  await settings(page, 'Recordings')
   await expect(page.getByText('Recording hardware measurements', { exact: true })).toBeVisible()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Recordings finalized')
   expect(
@@ -65,10 +71,11 @@ test('all channels, original UI workflows, durable recording, CSV and acknowledg
   expect(await page.evaluate(() => window.tunnel.snapshot().then((s) => s.recording.active))).toBe(
     false,
   )
+  await settings(page, 'Recordings')
   await page.getByRole('button', { name: 'Save run log (JSONL)', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Run log saved.')
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('CSV saved to ')
+  await expect(page.getByRole('status')).toContainText('CSV saved.')
   const files = await page.evaluate(() => window.fixture.files)
   const jsonl = Object.entries(files).find(([name]) => name.endsWith('.jsonl'))![1]
   const csv = Object.entries(files).find(([name]) => name.endsWith('.csv'))![1]
@@ -77,7 +84,7 @@ test('all channels, original UI workflows, durable recording, CSV and acknowledg
   expect(csv.split('\n')[0]).toContain('calibrationVersion')
   const rows = await page.evaluate(() => window.tunnel.snapshot().then((s) => s.recording.rows))
   await page.reload()
-  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  await settings(page, 'Recordings')
   await expect(page.locator('.saved-run')).toHaveCount(1)
   expect(await page.evaluate(() => window.tunnel.snapshot().then((s) => s.recording.rows))).toBe(
     rows,
@@ -107,7 +114,7 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
         .map((w) => w.command),
     ),
   ).toEqual(['G1 X5.00 Y5.00 F300', 'G1 X355.00 Y355.00 F4000', 'G1 X360.00 Y360.00 F300'])
-  await page.getByRole('button', { name: 'Main', exact: true }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Pitot', exact: true }).click()
   expect(
     await page.evaluate(() => window.fixture.writes.filter((w) => w.command === 'G28 X').length),
@@ -121,7 +128,8 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.pitot.status)))
     .toBe('moving')
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
+  await page.getByRole('button', { name: 'Disconnect Pitot', exact: true }).click()
   await expect.poll(() => page.evaluate(() => window.fixture.closes.pitot)).toBe(1)
   expect(
     await page.evaluate(
@@ -137,10 +145,11 @@ test('missing zero acknowledgment finalizes recording and keeps USB available fo
   page,
 }) => {
   await connectDaq(page)
-  await page.getByRole('button', { name: 'Record session', exact: true }).click()
+  await page.getByRole('button', { name: 'Record data', exact: true }).click()
   await page.evaluate(() => {
     window.fixture.dropDac = true
   })
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('kept connected', { timeout: 10000 })
   const snapshot = await page.evaluate(() => window.tunnel.snapshot())
@@ -150,6 +159,7 @@ test('missing zero acknowledgment finalizes recording and keeps USB available fo
   await page.evaluate(() => {
     window.fixture.dropDac = false
   })
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Recordings finalized')
 })
@@ -158,7 +168,8 @@ test('USB loss invalidates readings, stops recording, and preserves committed da
   page,
 }) => {
   await connectDaq(page)
-  await page.getByRole('button', { name: 'Record session', exact: true }).click()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
+  await page.getByRole('button', { name: 'Record data', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.recording.rows)))
     .toBeGreaterThan(37)
@@ -169,7 +180,8 @@ test('USB loss invalidates readings, stops recording, and preserves committed da
   const snapshot = await page.evaluate(() => window.tunnel.snapshot())
   expect(snapshot.recording.active).toBe(false)
   expect(snapshot.measurements.press1?.quality).toBe('stale')
-  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  await settings(page, 'Recordings')
+  await settings(page, 'Recordings')
   await page.getByRole('button', { name: 'Save run log (JSONL)', exact: true }).click()
   await expect.poll(() => page.evaluate(() => Object.keys(window.fixture.files).length)).toBe(1)
 })
@@ -177,7 +189,7 @@ test('USB loss invalidates readings, stops recording, and preserves committed da
 test('imports existing Electron calibration JSON, applies it, exports it, and preserves it on reload', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Calibration', exact: true }).click()
+  await settings(page, 'Calibration')
   await page.evaluate(() => {
     window.fixture.calibration = JSON.stringify({
       strain2: {
@@ -211,19 +223,16 @@ test('second tab cannot take USB ownership and offline shell opens without a ser
   const second = await context.newPage()
   await fixtureBrowser(second)
   await second.goto('./')
-  await second.getByRole('button', { name: 'Hardware', exact: true }).click()
-  await second.getByRole('button', { name: 'Connect and read DAQ', exact: true }).click()
   await expect(second.getByRole('alert')).toContainText('Another wind tunnel tab')
   expect(await second.evaluate(() => window.fixture.opens.daq)).toBe(0)
   await second.close()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
   await page.evaluate(() => navigator.serviceWorker.ready)
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await context.setOffline(true)
   await page.reload()
-  await expect(
-    page.getByRole('heading', { name: 'Wind tunnel control', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tunnel controls', exact: true })).toBeVisible()
   await context.setOffline(false)
   await page.screenshot({ path: 'test-results/web-main.png', fullPage: true })
 })
@@ -232,28 +241,32 @@ test('fan preview, acquisition stop/start, force calibration, emergency stop and
   page,
 }) => {
   await connectDaq(page)
-  await page.getByRole('button', { name: 'Main', exact: true }).click()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
   const before = await page.evaluate(() => window.fixture.writes.length)
-  await page.getByRole('button', { name: 'Switch to percentage', exact: true }).click()
+  await percentage(page)
   await page.getByLabel('Fan percentage value').fill('5')
+  await page.getByRole('button', { name: 'Pitot', exact: true }).click()
   await page.getByLabel('Pitot X target').fill('20')
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
   expect(await page.evaluate(() => window.fixture.writes.length)).toBe(before)
-  await page.getByRole('button', { name: 'Apply 5.0%', exact: true }).click()
+  await page.getByRole('button', { name: 'Start tunnel', exact: true }).click()
   await expect(page.getByTestId('fan-confirmed')).toContainText('0.150 V')
+  await settings(page)
   await page.getByRole('button', { name: 'Stop acquisition', exact: true }).click()
-  await expect(page.getByTestId('fan-confirmed')).toContainText('0.150 V')
+  expect((await page.evaluate(() => window.tunnel.snapshot())).fan.confirmedMillivolts).toBe(150)
   await page.getByLabel('Sample period').selectOption('200')
   await page.getByRole('button', { name: 'Start acquisition', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.fixture.writes.at(-1)?.command))
     .toBe('0100030d40')
-  await page.getByRole('button', { name: 'Calibration', exact: true }).click()
+  await settings(page, 'Calibration')
   await page.getByLabel('Calibration points').fill('0,0\n100,10')
   await page.getByRole('button', { name: 'Fit and save calibration', exact: true }).click()
   await expect(page.getByText('strain2 · version 1', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Tare current reading', exact: true }).click()
   await expect(page.getByText('strain2 · version 2', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Force Balance', exact: true }).click()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
+  await page.getByRole('button', { name: 'Sting', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Normal force', exact: true })).toBeVisible()
   await expect(page.locator('.airspeed-value').first()).not.toContainText('—')
   await page.getByRole('button', { name: 'Emergency Stop', exact: true }).click()
@@ -261,22 +274,23 @@ test('fan preview, acquisition stop/start, force calibration, emergency stop and
   const tx = await page.evaluate(() => window.fixture.writes.length)
   await page.getByRole('button', { name: 'Reset command block', exact: true }).click()
   expect(await page.evaluate(() => window.fixture.writes.length)).toBe(tx)
-  await page.getByRole('button', { name: 'Main', exact: true }).click()
-  await expect(page.getByLabel('Fan percentage value')).toHaveValue('0')
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(page.getByLabel('Fan percentage value')).toHaveValue('0.0')
   await expect(page.getByTestId('fan-confirmed')).toContainText('0.000 V')
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
 })
 
 test('chooser cancellation and a connection racing Disconnect never open or command a device', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Hardware', exact: true }).click()
+  await settings(page)
   await page.evaluate(() => {
     window.fixture.cancelChooser = true
   })
   await page.getByRole('button', { name: 'Choose DAQ device', exact: true }).click()
   expect(await page.evaluate(() => window.fixture.opens.daq)).toBe(0)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
   await page.evaluate(() => {
     window.fixture.cancelChooser = false
   })
@@ -302,7 +316,8 @@ test('warns before reload and recovers committed chunks after an interrupted rec
   page,
 }) => {
   await connectDaq(page)
-  await page.getByRole('button', { name: 'Record session', exact: true }).click()
+  if (await page.getByRole('dialog').count()) await closeSettings(page)
+  await page.getByRole('button', { name: 'Record data', exact: true }).click()
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -318,8 +333,9 @@ test('warns before reload and recovers committed chunks after an interrupted rec
   })
   await page.reload()
   expect(warning).toBe(true)
-  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  await settings(page, 'Recordings')
   await expect(page.locator('.saved-run')).toContainText('unfinalized')
+  await settings(page, 'Recordings')
   await page.getByRole('button', { name: 'Save run log (JSONL)', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => Object.values(window.fixture.files).join('')))

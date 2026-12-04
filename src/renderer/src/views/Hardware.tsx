@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plug, CircleDot, Compass } from 'lucide-react'
+import { Plug } from 'lucide-react'
 import type { Action, PortInfo, Result, Snapshot } from '../../../shared/model'
 import { Panel } from '../components/ui'
 import { SerialMonitor } from './SerialMonitor'
@@ -54,7 +54,7 @@ export function Hardware({
       <div className="two-columns">
         <Panel
           title="DAQ connection"
-          subtitle="Choose a USB board, then connect to request sensor measurements"
+          subtitle="USB DAQ · binary acquisition · zero output on connect"
           action={
             <button disabled={pending} onClick={() => void discover()}>
               <Plug size={15} />
@@ -62,40 +62,43 @@ export function Hardware({
             </button>
           }
         >
-          <div className="connection-fields">
-            <label className="field">
-              Serial port
-              <input
-                aria-label="DAQ serial port"
-                list="daq-ports"
-                value={path}
-                onChange={(e) => setPath(e.target.value.toUpperCase())}
-                disabled={connected || pending}
-              />
-              <datalist id="daq-ports">
-                {ports?.filter(isDaqPort).map((port) => (
-                  <option key={port.path} value={port.path}>
-                    {port.manufacturer}
-                  </option>
-                ))}
-              </datalist>
-            </label>
-            <label className="field">
-              Baud rate
-              <select
-                aria-label="DAQ baud rate"
-                value={baudRate}
-                onChange={(e) => setBaudRate(Number(e.target.value))}
-                disabled={connected || pending}
-              >
-                <option value="115200">115200</option>
-                <option value="9600">9600</option>
-              </select>
-            </label>
-            <div className="field">
-              Response format<strong>Binary float32 + device timestamps</strong>
+          <details className="advanced-settings">
+            <summary>Advanced connection settings</summary>
+            <div className="connection-fields">
+              <label className="field">
+                Serial port
+                <input
+                  aria-label="DAQ serial port"
+                  list="daq-ports"
+                  value={path}
+                  onChange={(e) => setPath(e.target.value.toUpperCase())}
+                  disabled={connected || pending}
+                />
+                <datalist id="daq-ports">
+                  {ports?.filter(isDaqPort).map((port) => (
+                    <option key={port.path} value={port.path}>
+                      {port.manufacturer}
+                    </option>
+                  ))}
+                </datalist>
+              </label>
+              <label className="field">
+                Baud rate
+                <select
+                  aria-label="DAQ baud rate"
+                  value={baudRate}
+                  onChange={(e) => setBaudRate(Number(e.target.value))}
+                  disabled={connected || pending}
+                >
+                  <option value="115200">115200</option>
+                  <option value="9600">9600</option>
+                </select>
+              </label>
+              <div className="field">
+                Response format<strong>Binary float32 + device timestamps</strong>
+              </div>
             </div>
-          </div>
+          </details>
           <div className="button-pair">
             <button disabled={pending || connected} onClick={() => void choose()}>
               Choose DAQ device
@@ -152,89 +155,52 @@ export function Hardware({
             </p>
           )}
           <p className="help-text">
-            Edge/Chrome requires permission for each USB device. Choose DAQ device opens the browser
-            chooser; Scan ports lists devices already authorized for this site. USB labels are
-            browser-session identifiers, not Windows COM numbers. The DAQ and Pitot need separate
-            grants.
+            Previously authorized DAQ boards connect automatically on load. First-time access
+            requires the browser’s device picker. Disconnect zeros the fan and finalizes recordings.
           </p>
-          <p className="help-text">
-            Connect attempts DAC zero and starts acquisition at the requested period even if the fan
-            interface does not acknowledge. It sends binary commands with little-endian binary
-            replies. NaN readings and literal zero values are retained. View Data Viewer for decoded
-            values; use Main to apply a manual fan percentage.
-          </p>
-          {ports &&
-            (ports.length ? (
-              ports.map((port) => (
-                <div className="port-item" key={port.path}>
-                  <strong>
-                    {port.path}
-                    <span>
-                      {isDaqPort(port)
-                        ? 'DAQ · available for acquisition'
-                        : 'Other device · excluded from DAQ connection'}
-                    </span>
-                  </strong>
-                  <p>
-                    VID {port.vendorId ?? '—'} · PID {port.productId ?? '—'}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <p className="panel-note">
-                No authorized USB devices. Use Choose DAQ device to grant access.
-              </p>
-            ))}
+          <details className="advanced-settings">
+            <summary>Authorized devices & diagnostics</summary>
+            {ports &&
+              (ports.length ? (
+                ports.map((port) => (
+                  <div className="port-item" key={port.path}>
+                    <strong>
+                      {port.path}
+                      <span>
+                        {isDaqPort(port)
+                          ? 'DAQ · available for acquisition'
+                          : 'Other device · excluded from DAQ connection'}
+                      </span>
+                    </strong>
+                    <p>
+                      VID {port.vendorId ?? '—'} · PID {port.productId ?? '—'}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="panel-note">
+                  No authorized USB devices. Use Choose DAQ device to grant access.
+                </p>
+              ))}
+          </details>
         </Panel>
-        <div className="secondary-column">
-          <Panel
-            title="Verified official DAQ communication"
-            subtitle="USB 2E8A:F00F · November 5, 2026"
-          >
-            <div className="hardware-route">
-              <CircleDot size={18} />
-              <div>
-                <strong>RP2350B DAQ · 115200 baud, 8N1</strong>
-                <p>
-                  The official board sends little-endian binary measurements with microsecond
-                  timestamps and D0 debug text. The application is configured for the firmware's
-                  binary output branch.
-                </p>
-              </div>
-            </div>
-            <p className="help-text">
-              All five measurement banks and all 37 channel slots were captured from the official
-              board, including the 24-pressure backpack. Some channels return NaN or repeated high
-              values; raw readings are retained and still require physical validation. The app
-              selects the DAQ by USB identity, not a saved COM number. CH340/Pitot ports are
-              excluded.
-            </p>
-            <div className="hardware-route">
-              <Compass size={18} />
-              <div>
-                <strong>Acquisition and manual fan reference</strong>
-                <p>
-                  Fan percentage Apply is available on Main after verified DAC zero. Pitot motion
-                  connects independently on startup and homes X/Y before movement. Use the Pitot
-                  page for Home, bounded commissioning moves and Stop. Scan ports only lists
-                  metadata.
-                </p>
-              </div>
-            </div>
-          </Panel>
-          <Panel
-            title="Reading the results"
-            subtitle="Raw data is available even before decoding succeeds"
-          >
-            <p className="help-text">
-              If the receive count increases while the decoded count stays at zero, inspect the raw
-              monitor and response format. If receive bytes stay at zero, check the selected port
-              and whether another program owns it. Missing sensors may produce NaN, zero, or no bank
-              response; the app does not invent values for them.
-            </p>
-          </Panel>
-        </div>
       </div>
+      <details className="advanced-settings">
+        <summary>Device reference & troubleshooting</summary>
+        <p className="help-text">
+          RP2350B DAQ · USB 2E8A:F00F · 115200 baud, 8N1. The official board uses binary float32
+          measurements with device microsecond timestamps and D0 debug text. All five measurement
+          banks and 37 channel slots, including the 24-pressure backpack, are retained. NaN, zero
+          and repeated values are kept as received; verify physical sensors and tubing.
+        </p>
+        <p className="help-text">
+          Increasing received bytes with no decoded frames indicates a response-format or framing
+          issue: inspect the raw serial monitor. No received bytes indicates a USB, power,
+          permission or port-ownership problem. Other serial devices, including CH340/Pitot, are
+          excluded from DAQ connection. Pitot motion connects separately, homes before movement and
+          retains its travel limits.
+        </p>
+      </details>
       <SerialMonitor snapshot={s} />
     </>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Channel, Snapshot } from '../../../shared/model'
 import type { TrendPoint } from '../TrendChart'
 import { MultiTrendChart, seriesColor } from '../MultiTrendChart'
@@ -10,7 +11,11 @@ export function SensorPlots({
   snapshot,
   title = 'Raw sensor graphs',
   initiallyAll = false,
+  settingsHost,
+  popupSettings = false,
 }: {
+  settingsHost?: HTMLElement | null
+  popupSettings?: boolean
   channels: Channel[]
   history: Record<string, TrendPoint[]>
   snapshot: Snapshot
@@ -33,11 +38,10 @@ export function SensorPlots({
         )
   const toggle = (id: string) =>
     setSelected((old) => (old.includes(id) ? old.filter((s) => s !== id) : [...old, id]))
-  return (
-    <Panel
-      title={title}
-      subtitle="Original board values · last 120 display updates · NaNs remain gaps; different units use different axes"
-      action={
+  const configuration = (
+    <>
+      <label className="field">
+        Graph layout{' '}
         <select
           aria-label="Graph layout"
           value={layout}
@@ -46,8 +50,7 @@ export function SensorPlots({
           <option value="overlay">Overlay by unit</option>
           <option value="separate">One plot per sensor</option>
         </select>
-      }
-    >
+      </label>{' '}
       <div className="sensor-toolbar">
         <button onClick={() => setSelected(channels.map((c) => c.id))}>All sensors</button>
         <button onClick={() => setSelected([])}>Clear selection</button>
@@ -78,6 +81,11 @@ export function SensorPlots({
           )
         })}
       </div>
+    </>
+  )
+  return (
+    <Panel title={title}>
+      {popupSettings ? settingsHost && createPortal(configuration, settingsHost) : configuration}
       {groups.length === 0 ? (
         <p className="panel-note">Select sensors to display their raw readings.</p>
       ) : (

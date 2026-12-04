@@ -53,6 +53,12 @@ export function Sessions({
           <div className="button-pair">
             <button
               disabled={s.recording.active || !s.recording.path || s.disconnecting}
+              onClick={() => void run(() => window.tunnel.exportCsv(), 'CSV saved.')}
+            >
+              Export CSV
+            </button>
+            <button
+              disabled={s.recording.active || !s.recording.path || s.disconnecting}
               onClick={() =>
                 void run(() => window.tunnel.saveRecording(null, 'jsonl'), 'Run log saved.')
               }

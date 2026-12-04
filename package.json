@@ -1,6 +1,6 @@
 {
   "name": "ens-wind-tunnel",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "ENS wind tunnel browser acquisition and control application",
   "author": "ENS Wind Tunnel Team",

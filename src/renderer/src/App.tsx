@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
 import {
   Activity,
-  ArrowDownToLine,
-  Circle,
-  Check,
-  Database,
-  Gauge,
+  Home as HomeIcon,
+  ArrowRight,
+  Scale,
   Grid2X2,
-  Info,
-  Plug,
-  SlidersHorizontal,
-  Square,
-  Wind,
-  Compass,
-  Layers,
+  Settings,
+  Link,
+  Unlink,
   Octagon,
 } from 'lucide-react'
 import type { Action, Result, Snapshot } from '../../shared/model'
 import type { TrendPoint } from './TrendChart'
 import { Panel } from './components/ui'
 import { PressureGrid, ChannelTable } from './views/Measurements'
-import { Overview } from './views/Overview'
+import { Home, HomeSettings, targetError } from './views/Home'
+import { SettingsDialog } from './components/SettingsDialog'
+import { Toast } from './components/Toast'
+import { Turbine } from './components/Turbine'
+import { LiveFan } from '../../domain/live-fan'
+import { isDaqPort, preferredDaqPath } from '../../shared/daq-device'
+import { AcquisitionPanel } from './views/AcquisitionPanel'
 import { CalibrationPage } from './views/Calibration'
 import { Hardware } from './views/Hardware'
 import { Sessions } from './views/Sessions'
@@ -43,34 +43,49 @@ type Page =
   | 'Calibration'
   | 'Sessions'
   | 'Hardware'
-const navigation: { name: Page; icon: typeof Activity; section?: string }[] = [
-  { name: 'Main', icon: Gauge, section: 'WORKSPACE' },
-  { name: 'Pitot', icon: Compass },
-  { name: 'Force Balance', icon: Layers },
-  { name: 'Pressure graphs', icon: Activity },
-  { name: 'Data Viewer', icon: Activity },
-  { name: 'Pressure array', icon: Grid2X2 },
-  { name: 'Calibration', icon: SlidersHorizontal, section: 'CONFIGURATION' },
-  { name: 'Sessions', icon: Database },
-  { name: 'Hardware', icon: Plug },
+const navigation: { name: Page; label: string; icon: typeof Activity }[] = [
+  { name: 'Main', label: 'Home', icon: HomeIcon },
+  { name: 'Pitot', label: 'Pitot', icon: ArrowRight },
+  { name: 'Force Balance', label: 'Sting', icon: Scale },
+  { name: 'Pressure graphs', label: 'Pressure Graphs', icon: Activity },
+  { name: 'Pressure array', label: 'Pressure Array', icon: Grid2X2 },
 ]
-const titles: Record<Page, string> = {
-  Main: 'Wind tunnel control',
-  Pitot: 'Pitot controller',
-  'Force Balance': 'Sting force balance',
-  'Pressure graphs': 'Raw pressure readings',
-  'Data Viewer': 'Data viewer',
-  'Pressure array': 'Surface pressure array',
-  Calibration: 'Channel calibration',
-  Sessions: 'Session recording',
-  Hardware: 'Hardware integration',
-}
 export function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [startupError, setStartupError] = useState('')
   const [page, setPage] = useState<Page>('Main')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [modal, setModal] = useState<'DAQ' | 'Page' | null>(null)
+  const [pageSettingsHost, setPageSettingsHost] = useState<HTMLDivElement | null>(null)
+  const [settingsTab, setSettingsTab] = useState('General')
+  const [authorized, setAuthorized] = useState<import('../../shared/model').PortInfo[]>([])
+  const [enabled, setEnabled] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const autoAttempted = useRef(false)
+  const [live] = useState(
+    () =>
+      new LiveFan(
+        async (target) => {
+          const result =
+            target.mode === 'mph'
+              ? await window.tunnel.windAct({ type: 'fan-speed', mph: target.value })
+              : await window.tunnel.act({ type: 'fan-output', percent: target.value })
+          if (!result.ok) throw Error(result.error)
+        },
+        async () => {
+          setStopping(true)
+          try {
+            const result = await window.tunnel.act({ type: 'fan-output', percent: 0 })
+            if (!result.ok) throw Error(result.error)
+          } finally {
+            setStopping(false)
+          }
+        },
+        setEnabled,
+        (e) => setError(String(e)),
+      ),
+  )
   const [pending, setPending] = useState(false)
   const [pitotPending, setPitotPending] = useState(false)
   const [history, setHistory] = useState<Record<string, TrendPoint[]>>({})
@@ -100,6 +115,23 @@ export function App() {
       setSpeedHistory({ pitot: [], ring: [] })
       speedSeq.current = {}
     }
+    if (snapshot && enabled) {
+      if (next.fanMode !== settings.fanMode) return
+      const changed =
+        next.requestedMph !== settings.requestedMph ||
+        next.requestedPercent !== settings.requestedPercent
+      if (changed) {
+        const issue = targetError(snapshot, next)
+        if (issue) {
+          setError(issue)
+          return
+        }
+        live.update({
+          mode: next.fanMode,
+          value: next.fanMode === 'mph' ? next.requestedMph : next.requestedPercent,
+        })
+      }
+    }
     sourcesRef.current = next.sources
     setSettings(next)
   }
@@ -110,6 +142,7 @@ export function App() {
     const update = (next: Snapshot) => {
       if (!active) return
       if (sourceVersion !== next.sourceVersion) {
+        live.cancel()
         setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
         setHistory({})
         setForceHistory({})
@@ -117,6 +150,14 @@ export function App() {
         speedSeq.current = {}
         sourceVersion = next.sourceVersion
       }
+      if (
+        next.emergencyStopped ||
+        next.disconnecting ||
+        next.daq.state !== 'connected' ||
+        next.windSpeed?.active ||
+        next.fan.status === 'error'
+      )
+        live.cancel()
       if (next.emergencyStopped)
         setSettings((old) =>
           old.requestedPercent === 0 && old.requestedMph === 0
@@ -157,8 +198,12 @@ export function App() {
         }
       }
       setSpeedHistory((old) => ({
-        pitot: added.pitot ? [...old.pitot.slice(-119), added.pitot] : old.pitot,
-        ring: added.ring ? [...old.ring.slice(-119), added.ring] : old.ring,
+        pitot: added.pitot
+          ? [...old.pitot.filter((p) => p.at >= next.at - 300000).slice(-5999), added.pitot]
+          : old.pitot,
+        ring: added.ring
+          ? [...old.ring.filter((p) => p.at >= next.at - 300000).slice(-5999), added.ring]
+          : old.ring,
       }))
       setHistory((old) => {
         const changed = { ...old }
@@ -185,7 +230,7 @@ export function App() {
       active = false
       unsubscribe()
     }
-  }, [])
+  }, [live])
   const run = useCallback(
     async <T,>(operation: () => Promise<Result<T>>, success?: string): Promise<T | undefined> => {
       setPending(true)
@@ -208,7 +253,92 @@ export function App() {
     },
     [],
   )
-  const act = (action: Action) => run(() => window.tunnel.act(action))
+  const act = (action: Action) => {
+    if (action.type === 'emergency-stop' || action.type === 'daq-disconnect') live.cancel()
+    return run(() => window.tunnel.act(action))
+  }
+  const connect = useCallback(async (path: string, baudRate = 115200) => {
+    const result = await window.tunnel.act({ type: 'daq-connect', path, baudRate })
+    if (!result.ok) throw Error(result.error)
+  }, [])
+  useEffect(() => {
+    if (autoAttempted.current) return
+    autoAttempted.current = true
+    void run(async () => {
+      const ports = await window.tunnel.listPorts()
+      if (!ports.ok) return ports
+      setAuthorized(ports.value)
+      const boards = ports.value.filter(isDaqPort)
+      if (!boards.length)
+        return {
+          ok: false,
+          error:
+            'DAQ not detected. Connect the board, then click the green connect icon to grant USB access.',
+        }
+      const path = preferredDaqPath(boards)
+      if (!path)
+        return {
+          ok: false,
+          error: 'Multiple DAQ boards detected. Select the board in DAQ Settings → Advanced.',
+        }
+      await connect(path)
+      return { ok: true, value: undefined }
+    })
+  }, [connect, run])
+  useEffect(() => {
+    if (!error && !notice) return
+    const timer = setTimeout(() => {
+      setError('')
+      setNotice('')
+    }, 8000)
+    return () => clearTimeout(timer)
+  }, [error, notice])
+  useEffect(() => {
+    if (snapshot?.daq.error) setError(snapshot.daq.error)
+  }, [snapshot?.daq.error])
+  useEffect(() => {
+    const message = snapshot?.fan.error
+    if (message) setError((current) => current || message)
+  }, [snapshot?.fan.error])
+  const reconnect = () => {
+    // Begin the chooser in this click's activation, before an asynchronous port refresh.
+    const selection =
+      authorized.filter(isDaqPort).length === 0 ? window.tunnel.requestPort('daq') : null
+    void run(async () => {
+      if (selection) {
+        const chosen = await selection
+        if (!chosen.ok) return chosen
+        if (!chosen.value)
+          return {
+            ok: false,
+            error: 'Device selection canceled. Click the green connect icon to try again.',
+          }
+        await connect(chosen.value.path)
+      } else {
+        const ports = await window.tunnel.listPorts()
+        if (!ports.ok) return ports
+        setAuthorized(ports.value)
+        const path = preferredDaqPath(ports.value)
+        if (!path)
+          return {
+            ok: false,
+            error: ports.value.some(isDaqPort)
+              ? 'Multiple DAQ boards detected. Select the board in DAQ Settings → Advanced.'
+              : 'DAQ unplugged or permission removed. Reconnect it, then click the green connect icon again.',
+          }
+        await connect(path)
+      }
+      return { ok: true, value: undefined }
+    }, 'DAQ connected. Fan output verified at zero.')
+  }
+  const disconnect = () => {
+    live.cancel()
+    setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
+    void run(
+      () => window.tunnel.disconnect(),
+      'Disconnected. Recordings finalized; fan zero acknowledged.',
+    )
+  }
   const pitotAct = async (action: PitotAction) => {
     setPitotPending(true)
     setError('')
@@ -224,238 +354,291 @@ export function App() {
   if (!snapshot)
     return (
       <main className="startup">
-        <Wind size={42} />
+        <Turbine />
         <h1>ENS Wind Tunnel</h1>
         <p>{startupError || 'Opening browser acquisition workspace…'}</p>
       </main>
     )
   const s = snapshot
-  const running = s.acquisition === 'running'
   const startRecord = async () => {
     const path = await run(() => window.tunnel.startRecording())
     if (path) setNotice(`Recording ${s.mode} data to ${path}`)
   }
-  const exportCsv = async () => {
-    const path = await run(() => window.tunnel.exportCsv())
-    if (path) setNotice('CSV saved to ' + path)
+  const record = () =>
+    void (s.recording.active
+      ? run(() => window.tunnel.stopRecording(), 'Run log finalized. Ready to export CSV.')
+      : startRecord())
+  const openPageSettings = () => {
+    setSettingsTab('General')
+    setModal('Page')
   }
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">
-            <Wind size={26} />
-          </div>
-          <div>
-            <strong>ENS</strong>
-            <span>WIND TUNNEL</span>
-          </div>
+    <div className="console-shell">
+      <header className="console-header">
+        <div className="console-brand">
+          <Turbine />
+          <span>Wind Tunnel</span>
         </div>
-        <div className="lab-label">
-          <span className="status-dot" /> ACQUISITION CONSOLE <span>01</span>
+        <div className="daq-group">
+          <strong>DAQ</strong>
+          <button
+            className={`daq-connection ${s.daq.state === 'connected' ? 'connected' : 'disconnected'}`}
+            aria-label={s.daq.state === 'connected' ? 'Disconnect' : 'Connect DAQ'}
+            title={
+              s.daq.state === 'connected'
+                ? 'Disconnect: zeros fan and finalizes recordings'
+                : 'Connect DAQ'
+            }
+            disabled={
+              s.disconnecting ||
+              s.daq.state === 'connecting' ||
+              (pending && s.daq.state !== 'connected')
+            }
+            onClick={s.daq.state === 'connected' ? disconnect : reconnect}
+          >
+            {s.daq.state === 'connected' ? <Unlink size={24} /> : <Link size={24} />}
+          </button>
+          <button
+            aria-label="DAQ settings"
+            title="DAQ settings"
+            onClick={() => {
+              setSettingsTab('General')
+              setModal('DAQ')
+            }}
+          >
+            <Settings size={24} />
+          </button>
         </div>
-        <nav aria-label="Main navigation">
-          {navigation.map(({ name, icon: Icon, section }) => (
-            <div key={name}>
-              {section && <div className="nav-section">{section}</div>}
-              <button
-                aria-label={name}
-                className={`nav-item ${page === name ? 'active' : ''}`}
-                onClick={() => setPage(name)}
-              >
-                <Icon size={18} />
-                {name === 'Force Balance' ? 'Sting / Force Balance' : name}
-                {page === name && <span className="nav-active-dot" />}
-              </button>
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="device-icon">
-            <Plug size={19} />
+      </header>
+      <nav className="console-tabs" aria-label="Main navigation">
+        {navigation.map(({ name, label, icon: Icon }) => (
+          <button
+            key={name}
+            className={page === name ? 'active' : ''}
+            aria-current={page === name ? 'page' : undefined}
+            onClick={() => setPage(name)}
+          >
+            <Icon size={19} />
+            {label}
+          </button>
+        ))}
+      </nav>
+      <main className={`console-workspace ${page === 'Main' ? 'is-home' : ''}`}>
+        {s.emergencyStopped && (
+          <div role="alert" className="emergency-banner">
+            <strong>EMERGENCY STOP — NONZERO OUTPUT BLOCKED</strong>
+            <span>DAC zero requested. Use the physical VFD Stop.</span>
+            <button disabled={pending} onClick={() => void act({ type: 'emergency-reset' })}>
+              Reset command block
+            </button>
           </div>
-          <strong>{s.daq.state === 'connected' ? 'DAQ connected' : 'Waiting for DAQ'}</strong>
-          <p>
-            {s.daq.path ?? 'Select a board in Hardware'} · {s.daq.state}
-          </p>
-          <div className="version">
-            WEB APP <span>v0.9.0</span>
+        )}
+        {s.recording.error && (
+          <div role="alert" className="feedback error">
+            Recording failed: {s.recording.error}
           </div>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <div className="topbar">
-          <span>
-            ENS LAB <span className="slash">/</span> {page}
-          </span>
-          <div>
-            <span className="local-indicator" /> Local session <span className="top-separator" />{' '}
-            <span className="protocol-pill">
-              <Plug size={12} /> BINARY DAQ
-            </span>
-          </div>
-        </div>
-        <main className="workspace">
-          <header className="page-heading">
+        )}
+        {page !== 'Main' && (
+          <div className="compact-page-heading">
+            <h1>
+              {page === 'Force Balance'
+                ? 'Sting force balance'
+                : page === 'Pressure graphs'
+                  ? 'Pressure Graphs'
+                  : page === 'Pressure array'
+                    ? 'Pressure Array'
+                    : page}
+            </h1>
             <div>
-              <div className="eyebrow">WIND TUNNEL INSTRUMENTATION</div>
-              <h1>{titles[page]}</h1>
-              <p>Acquire, inspect, and record your experiment.</p>
-            </div>
-            <div className="header-actions">
               <button
-                className="emergency-button"
-                aria-label="Emergency Stop"
-                onClick={() => void act({ type: 'emergency-stop' })}
+                aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
+                onClick={openPageSettings}
               >
-                <Octagon size={20} />
-                EMERGENCY STOP
-              </button>
-              {s.emergencyStopped && (
-                <button disabled={pending} onClick={() => void act({ type: 'emergency-reset' })}>
-                  Reset command block
-                </button>
-              )}
-              <button
-                className="disconnect-button"
-                disabled={
-                  s.disconnecting ||
-                  (s.daq.state === 'disconnected' &&
-                    s.pitot.status === 'disconnected' &&
-                    !s.recording.active &&
-                    !s.recording.error)
-                }
-                onClick={() => {
-                  setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
-                  void run(
-                    () => window.tunnel.disconnect(),
-                    'Disconnected. Recordings finalized; connected DAQ acknowledged fan zero.',
-                  )
-                }}
-              >
-                <Plug size={16} />
-                {s.disconnecting ? 'Disconnecting…' : 'Disconnect'}
+                <Settings size={18} />
+                Settings
               </button>
               <button
-                disabled={pending || s.recording.active || !s.recording.path || !!s.recording.error}
-                onClick={() => void exportCsv()}
-              >
-                <ArrowDownToLine size={16} />
-                Export CSV
-              </button>
-              <button
-                className={s.recording.active ? 'recording-button' : 'primary'}
                 disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
-                onClick={() =>
-                  void (s.recording.active
-                    ? run(
-                        () => window.tunnel.stopRecording(),
-                        'Run log finalized. Ready to export CSV.',
-                      )
-                    : startRecord())
-                }
+                onClick={record}
               >
-                {s.recording.active ? <Square size={14} /> : <Circle size={14} />}
-                {s.recording.active ? 'Stop recording' : 'Record session'}
+                <Activity size={17} />
+                {s.recording.active ? 'Stop recording' : 'Record data'}
               </button>
             </div>
-          </header>
-          <div className="connection-banner">
-            <Plug size={17} />
-            <span>
-              <strong>
-                {s.daq.state === 'connected' ? `Live DAQ · ${s.daq.path}` : 'DAQ disconnected'}
-              </strong>
-              {s.daq.state === 'connected'
-                ? `${s.daq.baudRate} baud / 8N1 · binary measurements · manual fan reference available.`
-                : 'Connect the board in Hardware to acquire data. No measurements are generated without a connection.'}
-            </span>
-            <span className="banner-tag">{s.daq.receivedBytes.toLocaleString()} BYTES RX</span>
           </div>
-          <p className="browser-session-note">
-            Use <strong>Disconnect</strong> before closing or reloading: verifies fan zero,
-            finalizes recording, and releases both USB connections. Recordings and calibration stay
-            in this browser profile.
-          </p>
-          {s.emergencyStopped && (
-            <div role="alert" className="emergency-banner">
-              <strong>EMERGENCY STOP — NONZERO OUTPUT BLOCKED</strong>
-              <span>
-                DAC zero requested; check the board-confirmed output. Use the physical VFD Stop.
-                Incoming measurements may continue. Resetting never restores a previous output.
-              </span>
-            </div>
-          )}
-          {error && (
-            <div role="alert" className="feedback error">
-              <Info size={17} />
-              <span>{error}</span>
-              <button onClick={() => setError('')} aria-label="Dismiss error">
-                ×
-              </button>
-            </div>
-          )}
-          {notice && (
-            <div role="status" className="feedback success">
-              <Check size={17} />
-              <span>{notice}</span>
-              <button onClick={() => setNotice('')} aria-label="Dismiss notice">
-                ×
-              </button>
-            </div>
-          )}
-          {s.recording.error && (
-            <div role="alert" className="feedback error">
-              Recording failed: {s.recording.error}
-            </div>
-          )}
-
-          {page === 'Main' && (
-            <Overview
-              snapshot={s}
-              settings={settings}
-              onSettings={onSettings}
-              speedHistory={speedHistory}
-              run={run}
-              act={act}
-              pending={pending || s.disconnecting}
-              onOpenPitot={() => setPage('Pitot')}
-              pitotAct={pitotAct}
-              pitotPending={pitotPending || s.disconnecting}
-            />
-          )}
-          {page === 'Pitot' && (
-            <PitotPage
-              snapshot={s}
-              settings={settings}
-              onSettings={onSettings}
-              history={history}
-              pitotAct={pitotAct}
-              pitotPending={pitotPending || s.disconnecting}
-            />
-          )}
-          {page === 'Force Balance' && (
-            <StingPage
-              snapshot={s}
-              history={history}
-              forceHistory={forceHistory}
-              act={act}
-              pending={pending || s.disconnecting}
-              samples={stingSamples}
-              onSamples={setStingSamples}
-            />
-          )}
-          {page === 'Pressure graphs' && (
+        )}
+        {page === 'Main' && (
+          <Home
+            snapshot={s}
+            settings={settings}
+            onSettings={onSettings}
+            speedHistory={speedHistory}
+            enabled={enabled}
+            start={() =>
+              live.start({
+                mode: settings.fanMode,
+                value:
+                  settings.fanMode === 'mph' ? settings.requestedMph : settings.requestedPercent,
+              })
+            }
+            stop={() => void live.stop()}
+            pending={pending || stopping}
+            openSettings={openPageSettings}
+            record={record}
+          />
+        )}
+        {page === 'Pitot' && (
+          <PitotPage
+            snapshot={s}
+            settings={settings}
+            onSettings={onSettings}
+            history={history}
+            pitotAct={pitotAct}
+            pitotPending={pitotPending || s.disconnecting}
+          />
+        )}
+        {page === 'Force Balance' && (
+          <StingPage
+            snapshot={s}
+            history={history}
+            forceHistory={forceHistory}
+            act={act}
+            pending={pending || s.disconnecting}
+            settingsHost={pageSettingsHost}
+            samples={stingSamples}
+            onSamples={setStingSamples}
+          />
+        )}
+        {page === 'Pressure graphs' && (
+          <SensorPlots
+            channels={CHANNELS.filter(
+              (c) => c.group === 'Pressure' || c.group === 'Array' || c.group === 'Atmosphere',
+            )}
+            history={history}
+            snapshot={s}
+            title="Raw pressure sensor selection"
+            popupSettings
+            settingsHost={pageSettingsHost}
+          />
+        )}
+        {page === 'Data Viewer' && (
+          <>
+            <ChannelTable snapshot={s} />
             <SensorPlots
-              channels={CHANNELS.filter(
-                (c) => c.group === 'Pressure' || c.group === 'Array' || c.group === 'Atmosphere',
-              )}
+              channels={CHANNELS}
               history={history}
               snapshot={s}
-              title="Raw pressure sensor selection"
+              title="All raw sensor streams"
+            />
+          </>
+        )}
+        {page === 'Pressure array' && (
+          <>
+            <Panel
+              title="Backpack differential pressures"
+              subtitle="Three banks of eight taps · physical channel order and polarity await verification"
+            >
+              <PressureGrid snapshot={s} />
+              <p className="panel-note">
+                Zeros are retained as measured. Invalid and stale readings remain visible through
+                their quality flags.
+              </p>
+            </Panel>
+            <SensorPlots
+              channels={CHANNELS.filter((c) => c.bank === 6)}
+              history={history}
+              snapshot={s}
+              title="24 pressure array graphs"
+              popupSettings
+              settingsHost={pageSettingsHost}
+              initiallyAll
+            />
+          </>
+        )}
+      </main>
+      <div className="console-utility">
+        <span title="Wind tunnel web interface">v0.10.0</span>
+        <button
+          aria-label="Emergency Stop"
+          title="Requests DAC zero, stops Pitot and blocks nonzero commands. Use physical VFD Stop if needed."
+          onClick={() => void act({ type: 'emergency-stop' })}
+        >
+          <Octagon size={15} />
+          Emergency Stop
+        </button>
+      </div>
+      {(error || notice) && (
+        <Toast
+          key={error || notice}
+          message={error ? connectionWarning(error) : notice}
+          warning={!!error}
+          dismiss={() => {
+            setError('')
+            setNotice('')
+          }}
+        />
+      )}
+      {modal && (
+        <SettingsDialog
+          title={
+            modal === 'DAQ'
+              ? 'DAQ Settings'
+              : `${page === 'Main' ? 'Home' : page === 'Force Balance' ? 'Sting' : page} Settings`
+          }
+          onClose={() => setModal(null)}
+        >
+          <div className="settings-tabs">
+            {(modal === 'DAQ'
+              ? ['General', 'Calibration', 'Recordings', 'Data Viewer']
+              : ['General', 'Calibration', 'Recordings']
+            ).map((tab) => (
+              <button
+                key={tab}
+                aria-pressed={settingsTab === tab}
+                onClick={() => setSettingsTab(tab)}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          {settingsTab === 'General' &&
+            (modal === 'DAQ' ? (
+              <>
+                <Hardware snapshot={s} act={act} pending={pending || s.disconnecting} run={run} />
+                <AcquisitionPanel snapshot={s} act={act} pending={pending} />
+              </>
+            ) : page === 'Main' || page === 'Pitot' ? (
+              <>
+                <HomeSettings
+                  windMaintenance={page === 'Main'}
+                  snapshot={s}
+                  settings={settings}
+                  onSettings={onSettings}
+                  act={act}
+                  run={run}
+                  pending={pending}
+                  enabled={enabled}
+                />
+                <div ref={setPageSettingsHost} />
+              </>
+            ) : (
+              <div ref={setPageSettingsHost} />
+            ))}
+          {settingsTab === 'Calibration' && (
+            <CalibrationPage
+              snapshot={s}
+              initialChannel={
+                modal === 'Page' && (page === 'Pitot' || page === 'Main')
+                  ? settings.sources.pitot
+                  : 'strain2'
+              }
+              act={act}
+              pending={pending || s.disconnecting || s.emergencyStopped}
+              reportError={setError}
             />
           )}
-          {page === 'Data Viewer' && (
+          {settingsTab === 'Recordings' && <Sessions snapshot={s} run={run} />}
+          {settingsTab === 'Data Viewer' && (
             <>
               <ChannelTable snapshot={s} />
               <SensorPlots
@@ -466,59 +649,27 @@ export function App() {
               />
             </>
           )}
-          {page === 'Pressure array' && (
-            <>
-              <Panel
-                title="Backpack differential pressures"
-                subtitle="Three banks of eight taps · physical channel order and polarity await verification"
-              >
-                <PressureGrid snapshot={s} />
-                <p className="panel-note">
-                  Zeros are retained as measured. Invalid and stale readings remain visible through
-                  their quality flags.
-                </p>
-              </Panel>
-              <SensorPlots
-                channels={CHANNELS.filter((c) => c.bank === 6)}
-                history={history}
-                snapshot={s}
-                title="24 pressure array graphs"
-                initiallyAll
-              />
-            </>
-          )}
-          {page === 'Calibration' && (
-            <CalibrationPage
-              snapshot={s}
-              act={act}
-              pending={pending || s.disconnecting || s.emergencyStopped}
-              reportError={setError}
-            />
-          )}
-          {page === 'Sessions' && <Sessions snapshot={s} run={run} />}
-          {page === 'Hardware' && (
-            <Hardware snapshot={s} act={act} pending={pending || s.disconnecting} run={run} />
-          )}
-          <footer>
-            <span>
-              <span className={`status-dot ${running ? '' : 'idle'}`} />
-              {s.emergencyStopped
-                ? 'Nonzero output blocked · DAC zero remains available'
-                : running
-                  ? 'DAQ acquisition active'
-                  : 'Acquisition idle'}
-              <span className="footer-divider">|</span>
-              {s.recording.active
-                ? `${s.recording.rows.toLocaleString()} samples recorded`
-                : 'No active recording'}
-            </span>
-            <span>
-              ENS SYSTEM <span className="footer-divider">/</span> 37 CHANNELS{' '}
-              <span className="footer-divider">/</span> BINARY USB DAQ
-            </span>
-          </footer>
-        </main>
-      </div>
+        </SettingsDialog>
+      )}
     </div>
   )
+}
+function connectionWarning(message: string): string {
+  if (/Another wind tunnel tab/.test(message))
+    return 'Another wind tunnel tab owns USB control. Disconnect it there, then reconnect here.'
+  if (/NetworkError|already.*(?:open|use)|Access denied|Failed to open/i.test(message))
+    return (
+      'DAQ port is busy or unavailable. Close LabVIEW and other serial apps, check the USB cable, then retry. ' +
+      message
+    )
+  if (/SecurityError|permission.*denied|NotAllowedError/i.test(message))
+    return 'USB permission was denied. Allow serial access in Edge/Chrome site settings, then reconnect.'
+  if (/timed out|acknowledgment/i.test(message))
+    return (
+      'The board did not acknowledge the command. Check power and USB; use the physical VFD Stop if needed. ' +
+      message
+    )
+  if (/USB device disconnected|device.*lost/i.test(message))
+    return 'DAQ connection lost. Readings are unavailable; check USB and click the green connect icon.'
+  return message.replace(/^Error: /, '')
 }

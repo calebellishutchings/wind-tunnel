@@ -105,7 +105,12 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     try {
       return { ok: true, value: await operation() }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message =
+        error instanceof DOMException
+          ? `${error.name}: ${error.message}`
+          : error instanceof Error
+            ? error.message
+            : String(error)
       service.diagnostic('error', message)
       return { ok: false, error: message }
     } finally {
