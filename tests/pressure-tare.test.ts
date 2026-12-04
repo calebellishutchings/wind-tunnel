@@ -5,6 +5,63 @@ import { encodeFrame } from '../src/domain/protocol'
 import type { Calibration } from '../src/shared/model'
 import { FakeTransport, connect } from './helpers'
 
+it('captures the baseline at the press rather than after a queued command completes', async () => {
+  const transport = new FakeTransport()
+  let release: (() => void) | undefined
+  let saving!: () => void
+  const started = new Promise<void>((resolve) => {
+    saving = resolve
+  })
+  const service = new TunnelService(
+    {
+      load: async () => ({}),
+      save: async () => {
+        saving()
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      },
+    },
+    { transportFactory: () => transport, commandSpacingMs: 0 },
+  )
+  await service.initialize()
+  await service.act(connect)
+  try {
+    const now = Date.now()
+    for (let i = 0; i <= 31; i++)
+      service.ingest(encodeFrame(5, [10, 20, 30, 40], i * 100000), now - 3100 + i * 100)
+    const queued = service.act({
+      type: 'calibrate',
+      channelId: 'strain1',
+      unit: 'N',
+      points: [
+        { raw: 0, reference: 0 },
+        { raw: 1, reference: 1 },
+      ],
+    })
+    await started
+    const taring = service.act({ type: 'pressure-tare', scope: 'sources' })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    service.ingest(encodeFrame(5, [999, 777, 30, 40], 3200000))
+    release!()
+    await queued
+    await taring
+    expect(service.snapshot().measurements.press1).toMatchObject({
+      raw: 999,
+      value: 989,
+      pressureTareOffset: 10,
+    })
+    expect(service.snapshot().measurements.press2).toMatchObject({
+      raw: 777,
+      value: 757,
+      pressureTareOffset: 20,
+    })
+  } finally {
+    release?.()
+    await service.dispose()
+  }
+})
+
 it('averages the preceding three seconds and replaces, rather than accumulates, the constant', () => {
   const tare = new PressureTare()
   for (let at = 0; at <= 4000; at += 100)

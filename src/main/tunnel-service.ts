@@ -24,6 +24,12 @@ import { PressureTare, PRESSURE_TARE_WINDOW_MS } from '../domain/pressure-tare'
 import { stingCalibration } from '../domain/sting'
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+type PressureBaseline = {
+  at: number
+  offsets: Record<string, number>
+  versions: Record<string, number>
+  generation: number
+}
 const initialDaq = (): DaqState => ({
   state: 'disconnected',
   path: null,
@@ -226,6 +232,26 @@ export class TunnelService {
   async act(input: unknown): Promise<void> {
     const action = actionSchema.parse(input)
     const requestedSource = this.sourceVersion
+    let pressureBaseline: PressureBaseline | undefined
+    if (action.type === 'pressure-tare') {
+      if (this.daq.state !== 'connected' || this.acquisition !== 'running')
+        throw Error('Start pressure acquisition and collect 3 seconds before tare.')
+      const ids =
+        action.scope === 'array'
+          ? CHANNELS.filter((c) => c.bank === 6).map((c) => c.id)
+          : ['press1', 'press2']
+      const at = Date.now()
+      pressureBaseline = {
+        at,
+        offsets: this.pressureTare.average(
+          ids,
+          at,
+          Math.max(1000, Math.min(1500, this.periodMs * 1.5)),
+        ),
+        versions: Object.fromEntries(ids.map((id) => [id, this.calibration(id).version])),
+        generation: this.pressureTare.generation,
+      }
+    }
     // Latch immediately, ahead of queued connection/start actions and any await.
     if (action.type === 'emergency-stop') {
       this.pitotStop = this.pitot
@@ -260,12 +286,14 @@ export class TunnelService {
           throw new Error('DAQ connection changed; apply the fan percentage again')
         if (action.type === 'fan-output' && action.percent > 0 && revision !== this.fanRevision)
           throw new Error('Fan request superseded by a newer request or stop')
-        await this.perform(action)
+        if (action.type === 'pressure-tare' && requestedSource !== this.sourceVersion)
+          throw Error('DAQ connection changed. Collect 3 seconds and retry pressure tare.')
+        await this.perform(action, pressureBaseline)
       })
     this.actionQueue = operation
     return operation
   }
-  private async perform(action: Action): Promise<void> {
+  private async perform(action: Action, pressureBaseline?: PressureBaseline): Promise<void> {
     const zeroOutput = action.type === 'fan-output' && action.percent === 0
     if (
       this.disconnecting &&
@@ -369,15 +397,19 @@ export class TunnelService {
       case 'pressure-tare': {
         if (this.acquisition !== 'running')
           throw Error('Start pressure acquisition and collect 3 seconds before tare.')
-        const ids =
-          action.scope === 'array'
-            ? CHANNELS.filter((c) => c.bank === 6).map((c) => c.id)
-            : ['press1', 'press2']
-        const offsets = this.pressureTare.tare(
-          ids,
-          Date.now(),
-          Math.max(1000, Math.min(1500, this.periodMs * 1.5)),
+        if (
+          !pressureBaseline ||
+          pressureBaseline.generation !== this.pressureTare.generation ||
+          Object.entries(pressureBaseline.versions).some(
+            ([id, version]) => this.calibration(id).version !== version,
+          )
         )
+          throw Error(
+            'Pressure acquisition or calibration changed. Collect 3 seconds and retry tare.',
+          )
+        const { offsets } = pressureBaseline
+        const ids = Object.keys(offsets)
+        this.pressureTare.apply(offsets)
         for (const id of ids) {
           const m = this.measurements[id]!
           const base = m.raw === null ? null : transform(m.raw, this.calibration(id))
@@ -390,7 +422,7 @@ export class TunnelService {
         }
         this.recorder.append({
           type: 'pressure-tare',
-          at: Date.now(),
+          at: pressureBaseline.at,
           windowMs: PRESSURE_TARE_WINDOW_MS,
           offsets,
         })
