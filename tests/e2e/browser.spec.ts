@@ -269,7 +269,8 @@ test('fan preview, acquisition stop/start, force calibration, emergency stop and
   await page.getByRole('button', { name: 'Sting', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Normal force', exact: true })).toBeVisible()
   await expect(page.locator('.airspeed-value').first()).not.toContainText('—')
-  await page.getByRole('button', { name: 'Emergency Stop', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Emergency Stop', exact: true })).toHaveCount(0)
+  await page.evaluate(() => window.tunnel.act({ type: 'emergency-stop' }))
   await expect(page.getByRole('alert')).toContainText('NONZERO OUTPUT BLOCKED')
   const tx = await page.evaluate(() => window.fixture.writes.length)
   await page.getByRole('button', { name: 'Reset command block', exact: true }).click()
@@ -285,6 +286,7 @@ test('chooser cancellation and a connection racing Disconnect never open or comm
   page,
 }) => {
   await settings(page)
+  await page.getByText('Advanced connection settings', { exact: true }).click()
   await page.evaluate(() => {
     window.fixture.cancelChooser = true
   })

@@ -4,7 +4,7 @@ The three supplied references show connected/stopped, connected/running and disc
 
 ## Shared shell
 
-- Rounded application frame; charcoal (#30363f) header, white eight-blade turbine emblem and Wind Tunnel title.
+- Full-window layout flush with all viewport edges; charcoal (#30363f) header, turbine geometry traced from the supplied reference and Wind Tunnel title. No outer card, version footer or Emergency Stop button.
 - Upper-right DAQ group: red disconnect icon when connected; green reconnect icon when disconnected; gear opens DAQ Settings.
 - Five equal gray tabs: Home, Pitot, Sting, Pressure Graphs, Pressure Array. Active tab has pale background, blue text and blue bottom border.
 - Gray workspace, thin cool-gray borders, 7px panel corners, Segoe UI typography, green ring trace and blue Pitot trace.
@@ -13,15 +13,15 @@ The three supplied references show connected/stopped, connected/running and disc
 
 ## Home geometry and states
 
-- At roughly 1050×1040: 102px header, 72px tab strip, 16px content inset/gap, approximately 250px controls column and flexible chart column.
-- Controls: gray title band, target numeric input with inline unit, pill slider, endpoint labels, green Start/red Stop, gear below, motor status anchored at bottom.
+- Use compact desktop sizing: 64px header, 48px tabs, 12px workspace inset/gap, 220px control column and flexible chart. Flex/grid min-height zero keeps desktop Home inside the viewport at browser zoom as well as standard sizes. Only non-Home views and popup content scroll, using themed slim scrollbars.
+- Controls: gray title band, target numeric input with inline unit, pill slider, endpoint labels, green Start/red Stop, motor status and a full-width bordered settings button anchored at the bottom. The recording icon has an outer ring and a filled inner red circle.
 - Starting explicitly enables output; slider/input edits while stopped are previews. While enabled, changes send the latest target, one acknowledgment at a time. Stop cancels unsent updates and requests zero. No PID. Preserve the commissioned curve and 59% ceiling.
-- Chart: title band with 30s/1m/5m segmented selection, two live values, large gridded graph with time labels and unit, footer with actual requested sample rate and Record data.
+- Chart: title band with 30s/1m/5m segmented selection, two live values, large gridded graph with time labels and unit sized by ResizeObserver in CSS pixels (equal horizontal/vertical scale, no stretched SVG text), footer with actual requested sample rate and Record data.
 - Disconnected: unavailable values are dashes, empty chart says DAQ disconnected, Start/record disabled, reconnect remains green/clickable.
 - Home settings: sliding mph/percentage switch, speed units, pressure sources, temperature/acquisition, wind-curve maintenance, calibration and recording files. Pitot movement is only on Pitot.
 
 ## Compatibility and verification
 
-Automatic connection uses exactly one previously authorized 2E8A:F00F DAQ, never an arbitrary serial device. No prompt is opened on load. A first-time user grants permission through the reconnect button; multiple boards require advanced selection. Reconnect verifies zero and never resumes previous motor output. Browser permission prompts cannot be bypassed.
+Automatic connection uses exactly one previously authorized 2E8A:F00F DAQ, never an arbitrary serial device. No prompt is opened on load. A first-time user grants permission only in DAQ Settings → Advanced; the reconnect button always refreshes authorized-device metadata and never opens the chooser; multiple boards require advanced selection. Reconnect verifies zero and never resumes previous motor output. Browser permission prompts cannot be bypassed.
 
-Preserve raw data, calibration versions, force axis selection/tare/sampling, all pressure plots and 24-tap array, Pitot limits/homing, emergency command block, recording/export/finalization and multi-tab USB ownership. Verify the three Home states against the references using an isolated fixture browser, without operating physical hardware.
+Preserve raw data, calibration versions, force axis selection/tare/sampling, all pressure plots and 24-tap array, Pitot limits/homing, software fault command block, recording/export/finalization and multi-tab USB ownership. Verify the three Home states against the references using an isolated fixture browser, without operating physical hardware.

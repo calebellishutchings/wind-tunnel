@@ -42,7 +42,12 @@ export function Hardware({
     }
   }
   const choose = async () => {
-    const port = await run(() => window.tunnel.requestPort('daq'))
+    const port = await run(async () => {
+      const result = await window.tunnel.requestPort('daq')
+      if (result.ok && !result.value)
+        return { ok: false as const, error: 'Device selection canceled. No device was opened.' }
+      return result
+    })
     if (port) {
       const authorized = await run(() => window.tunnel.listPorts())
       if (authorized) setPorts(authorized)
@@ -98,37 +103,40 @@ export function Hardware({
                 Response format<strong>Binary float32 + device timestamps</strong>
               </div>
             </div>
+            <div className="button-pair">
+              <button disabled={pending || connected} onClick={() => void choose()}>
+                Choose DAQ device
+              </button>
+              <button
+                className="primary"
+                disabled={
+                  pending ||
+                  s.emergencyStopped ||
+                  connected ||
+                  s.recording.active ||
+                  !ports?.some(
+                    (port) =>
+                      port.path.toUpperCase() === path.trim().toUpperCase() && isDaqPort(port),
+                  )
+                }
+                onClick={() => act({ type: 'daq-connect', path: path.trim(), baudRate })}
+              >
+                <Plug size={15} />
+                Connect and read DAQ
+              </button>
+              <button
+                disabled={pending || !connected}
+                onClick={() =>
+                  void run(
+                    () => window.tunnel.disconnect(),
+                    'Disconnected and recordings finalized.',
+                  )
+                }
+              >
+                Disconnect DAQ
+              </button>
+            </div>
           </details>
-          <div className="button-pair">
-            <button disabled={pending || connected} onClick={() => void choose()}>
-              Choose DAQ device
-            </button>
-            <button
-              className="primary"
-              disabled={
-                pending ||
-                s.emergencyStopped ||
-                connected ||
-                s.recording.active ||
-                !ports?.some(
-                  (port) =>
-                    port.path.toUpperCase() === path.trim().toUpperCase() && isDaqPort(port),
-                )
-              }
-              onClick={() => act({ type: 'daq-connect', path: path.trim(), baudRate })}
-            >
-              <Plug size={15} />
-              Connect and read DAQ
-            </button>
-            <button
-              disabled={pending || !connected}
-              onClick={() =>
-                void run(() => window.tunnel.disconnect(), 'Disconnected and recordings finalized.')
-              }
-            >
-              Disconnect DAQ
-            </button>
-          </div>
           <div className="detail-line">
             <span>Connection</span>
             <strong>

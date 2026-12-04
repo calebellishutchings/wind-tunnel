@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { CirclePlay, Square, Settings, Circle, Download } from 'lucide-react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { CirclePlay, Square, Settings, Download } from 'lucide-react'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
 import type { OperatorSettings } from '../../../shared/operator'
 import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
@@ -128,15 +128,6 @@ export function Home({
             {enabled ? <Square size={17} /> : <CirclePlay size={17} />}
             {enabled ? 'Stop tunnel' : 'Start tunnel'}
           </button>
-          <button
-            className="home-settings-button"
-            aria-label="Home settings"
-            title="Home settings"
-            onClick={openSettings}
-          >
-            <Settings size={18} />
-            <span>Settings</span>
-          </button>
           {invalid && (
             <p className="target-warning" role="status">
               {invalid}
@@ -163,6 +154,18 @@ export function Home({
               ? `${(confirmed / 30).toFixed(1)}% · ${(confirmed / 1000).toFixed(3)} V`
               : s.fan.status}
           </small>
+        </div>
+        <div className="control-settings-footer">
+          {' '}
+          <button
+            className="home-settings-button"
+            aria-label="Home settings"
+            title="Home settings"
+            onClick={openSettings}
+          >
+            <Settings size={18} />
+            <span>Settings</span>
+          </button>
         </div>
       </section>
       <section className="speed-panel">
@@ -214,7 +217,7 @@ export function Home({
             disabled={pending || (!s.recording.active && !connected)}
             onClick={record}
           >
-            <Circle size={19} />
+            <RecordIcon />
             {s.recording.active ? 'Stop recording' : 'Record data'}
           </button>
         </div>
@@ -236,74 +239,118 @@ function SpeedChart({
   connected: boolean
   unit: OperatorSettings['unit']
 }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 640, height: 360 })
+  useLayoutEffect(() => {
+    const node = host.current!
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      setSize({ width: Math.max(1, width), height: Math.max(1, height) })
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  const { width, height } = size
+  const left = 46,
+    right = width - 22,
+    top = 30,
+    bottom = Math.max(top + 1, height - 45)
   const max = unit === 'mph' ? 75 : 35
-  const x = (time: number) => 58 + ((time - (at - seconds * 1000)) / (seconds * 1000)) * 650
-  const y = (value: number) => 450 - (value / max) * 385
+  const x = (time: number) =>
+    left + ((time - (at - seconds * 1000)) / (seconds * 1000)) * (right - left)
+  const y = (value: number) => bottom - (value / max) * (bottom - top)
   return (
-    <svg
-      viewBox="0 0 740 530"
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={`Wind speed over the last ${seconds} seconds`}
-    >
-      <defs>
-        <clipPath id="speed-clip">
-          <rect x="58" y="65" width="650" height="385" />
-        </clipPath>
-      </defs>
-      <text x="22" y="46">
-        {unit}
-      </text>
-      <rect x="58" y="65" width="650" height="385" fill="#f9fafc" />
-      {Array.from({ length: unit === 'mph' ? 8 : 7 }, (_, i) => i * (unit === 'mph' ? 10 : 5)).map(
-        (n) => (
+    <div ref={host} className="home-chart-surface">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label={`Wind speed over the last ${seconds} seconds`}
+      >
+        <defs>
+          <clipPath id="speed-clip">
+            <rect x={left} y={top} width={Math.max(1, right - left)} height={bottom - top} />
+          </clipPath>
+        </defs>
+        <text x="14" y="18">
+          {unit}
+        </text>
+        <rect
+          x={left}
+          y={top}
+          width={Math.max(1, right - left)}
+          height={bottom - top}
+          fill="#f9fafc"
+        />
+        {Array.from(
+          { length: unit === 'mph' ? 8 : 7 },
+          (_, i) => i * (unit === 'mph' ? 10 : 5),
+        ).map((n) => (
           <g key={n}>
-            <line x1="58" x2="708" y1={y(n)} y2={y(n)} />
-            <text x="46" y={y(n) + 5} textAnchor="end">
+            <line x1={left} x2={right} y1={y(n)} y2={y(n)} />
+            <text x={left - 10} y={y(n) + 4} textAnchor="end">
               {n}
             </text>
           </g>
-        ),
-      )}
-      {Array.from({ length: 7 }, (_, i) => (
-        <g key={i}>
-          <line x1={58 + (i * 650) / 6} x2={58 + (i * 650) / 6} y1="65" y2="450" />
-          <text x={58 + (i * 650) / 6} y="476" textAnchor="middle">
-            {i === 6 ? 'Now' : `−${Math.round(seconds * (1 - i / 6))}s`}
-          </text>
-        </g>
-      ))}
-      <path d="M58 65 V450 H708" className="chart-axis" />
-      {connected &&
-        (['ring', 'pitot'] as const).map((kind) => {
-          let down = false
-          const points = history[kind].filter((p) => p.at >= at - seconds * 1000 && p.at <= at)
-          const path = points
-            .map((p, i) => {
-              if (p.value === null || (i > 0 && p.at - points[i - 1]!.at > 2000)) down = false
-              if (p.value === null) return ''
-              const segment = `${down ? 'L' : 'M'}${x(p.at).toFixed(2)},${y(speedIn(p.value, unit)).toFixed(2)}`
-              down = true
-              return segment
-            })
-            .join(' ')
+        ))}
+        {Array.from({ length: 7 }, (_, i) => {
+          const px = left + (i * (right - left)) / 6
           return (
-            <path
-              key={kind}
-              d={path}
-              className={`speed-trace ${kind}`}
-              clipPath="url(#speed-clip)"
-            />
+            <g key={i}>
+              <line x1={px} x2={px} y1={top} y2={bottom} />
+              <text x={px} y={bottom + 20} textAnchor="middle">
+                {i === 6 ? 'Now' : `−${Math.round(seconds * (1 - i / 6))}s`}
+              </text>
+            </g>
           )
         })}
-      {!connected && (
-        <text x="383" y="258" textAnchor="middle" className="chart-message">
-          DAQ disconnected
+        <path d={`M${left} ${top} V${bottom} H${right}`} className="chart-axis" />
+        {connected &&
+          (['ring', 'pitot'] as const).map((kind) => {
+            let down = false
+            const points = history[kind].filter((p) => p.at >= at - seconds * 1000 && p.at <= at)
+            const path = points
+              .map((p, i) => {
+                if (p.value === null || (i > 0 && p.at - points[i - 1]!.at > 2000)) down = false
+                if (p.value === null) return ''
+                const segment = `${down ? 'L' : 'M'}${x(p.at).toFixed(2)},${y(speedIn(p.value, unit)).toFixed(2)}`
+                down = true
+                return segment
+              })
+              .join(' ')
+            return (
+              <path
+                key={kind}
+                d={path}
+                className={`speed-trace ${kind}`}
+                clipPath="url(#speed-clip)"
+              />
+            )
+          })}
+        {!connected && (
+          <text
+            x={(left + right) / 2}
+            y={(top + bottom) / 2}
+            textAnchor="middle"
+            className="chart-message"
+          >
+            DAQ disconnected
+          </text>
+        )}
+        <text x={(left + right) / 2} y={height - 6} textAnchor="middle">
+          Time
         </text>
-      )}
-      <text x="383" y="510" textAnchor="middle">
-        Time
-      </text>
+      </svg>
+    </div>
+  )
+}
+
+export function RecordIcon() {
+  return (
+    <svg className="record-icon" width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="10" cy="10" r="4.8" fill="currentColor" />
     </svg>
   )
 }

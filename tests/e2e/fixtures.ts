@@ -10,6 +10,7 @@ declare global {
       files: Record<string, string>
       dropDac: boolean
       hold: string | null
+      chooserCalls: number
       cancelChooser: boolean
       calibration: string
       windModel: boolean
@@ -57,6 +58,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
         dropDac: false,
         hold: null,
         cancelChooser: false,
+        chooserCalls: 0,
         calibration: '{}',
         windModel: false,
         loseDaq: () => {},
@@ -184,6 +186,7 @@ export async function fixtureBrowser(page: Page): Promise<void> {
       serial.getPorts = async () =>
         [daq, pitot].filter((p) => localStorage.getItem(`fixture-grant-${p.kind}`) === 'yes')
       serial.requestPort = async ({ filters }) => {
+        state.chooserCalls++
         if (state.cancelChooser)
           throw new DOMException('User canceled device selection', 'NotFoundError')
         const port = filters[0]!.usbVendorId === 0x2e8a ? daq : pitot
@@ -215,6 +218,14 @@ export async function fixtureBrowser(page: Page): Promise<void> {
 }
 
 export async function connectDaq(page: Page): Promise<void> {
+  if ((await page.evaluate(() => window.tunnel.snapshot())).daq.state === 'connected') return
+  const ports = await page.evaluate(() => window.tunnel.listPorts())
+  if (!ports.ok || !ports.value.some((p) => p.vendorId === '2E8A' && p.productId === 'F00F')) {
+    await settings(page)
+    await page.getByText('Advanced connection settings', { exact: true }).click()
+    await page.getByRole('button', { name: 'Choose DAQ device', exact: true }).click()
+    await closeSettings(page)
+  }
   await page.getByRole('button', { name: 'Connect DAQ', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.acquisition)))

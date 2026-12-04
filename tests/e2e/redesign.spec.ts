@@ -1,31 +1,49 @@
 import { expect, test } from '@playwright/test'
 import { fixtureBrowser, connectDaq, settings, closeSettings, percentage } from './fixtures'
 
-test('connect warnings distinguish first permission, cancellation, denied access and unsupported browsers', async ({
+test('toolbar rescans without a chooser; permission setup is only in Advanced', async ({
   page,
 }) => {
   await fixtureBrowser(page)
   await page.goto('./')
   await expect(page.getByRole('alert')).toContainText('DAQ not detected')
-  expect(await page.evaluate(() => window.fixture.opens.daq)).toBe(0)
+  await page.getByRole('button', { name: 'Connect DAQ', exact: true }).click()
+  expect(await page.evaluate(() => window.fixture.chooserCalls)).toBe(0)
+  await expect(page.getByRole('alert')).toContainText('DAQ Settings → Advanced')
+  // A board authorized after page load must be found by a fresh scan, without opening a chooser.
+  await page.evaluate(() => localStorage.setItem('fixture-grant-daq', 'yes'))
+  await page.getByRole('button', { name: 'Connect DAQ', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.fixture.chooserCalls)).toBe(0)
+  expect(await page.evaluate(() => window.fixture.opens.daq)).toBe(1)
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'serial', { value: undefined, configurable: true }),
+  )
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('desktop Edge or Chrome')
+})
+
+test('Advanced permission setup reports cancellation and denied access without opening hardware', async ({
+  page,
+}) => {
+  await fixtureBrowser(page)
+  await page.goto('./')
+  await settings(page)
+  await page.getByText('Advanced connection settings', { exact: true }).click()
   await page.evaluate(() => {
     window.fixture.cancelChooser = true
   })
-  await page.getByRole('button', { name: 'Connect DAQ', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose DAQ device', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Device selection canceled')
   await page.evaluate(() => {
     navigator.serial!.requestPort = async () => {
       throw new DOMException('Denied', 'NotAllowedError')
     }
   })
-  await page.getByRole('button', { name: 'Connect DAQ', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose DAQ device', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('USB permission was denied')
   expect(await page.evaluate(() => window.fixture.opens.daq)).toBe(0)
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'serial', { value: undefined, configurable: true })
-  })
-  await page.reload()
-  await expect(page.getByRole('alert')).toContainText('desktop Edge or Chrome')
 })
 
 test('multiple authorized DAQs require an explicit advanced selection and never auto-open', async ({
@@ -120,4 +138,63 @@ test('reference Home states, live updates, stop, popup dismissal and zero-only r
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: 'test-results/redesign-mobile.png', fullPage: true })
+})
+
+test('Home fills desktop and zoomed viewports with undistorted labels and compact controls', async ({
+  page,
+}) => {
+  await fixtureBrowser(page)
+  await page.goto('./')
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1400 },
+    { width: 1035, height: 690 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const svg = document.querySelector('.home-chart svg') as SVGSVGElement
+          const transform = svg.getScreenCTM()!
+          const box = document.querySelector('.console-shell')!.getBoundingClientRect()
+          const home = document.querySelector('.home-layout')!.getBoundingClientRect()
+          const gear = document.querySelector('.home-settings-button')!.getBoundingClientRect()
+          return {
+            documentFits:
+              document.documentElement.scrollHeight <= innerHeight &&
+              document.documentElement.scrollWidth <= innerWidth,
+            homeFits: home.bottom <= innerHeight,
+            origin: box.x === 0 && box.y === 0,
+            isotropic: Math.abs(transform.a - transform.d) < 0.0001,
+            nativeTextSize: Math.abs(transform.a - 1) < 0.02,
+            gearAtBottom: home.bottom - gear.bottom < 25,
+          }
+        }),
+      )
+      .toEqual({
+        documentFits: true,
+        homeFits: true,
+        origin: true,
+        isotropic: true,
+        nativeTextSize: true,
+        gearAtBottom: true,
+      })
+    await expect(page.getByRole('button', { name: 'Emergency Stop', exact: true })).toHaveCount(0)
+    await expect(page.locator('body')).not.toContainText('v0.10')
+    expect(
+      await page
+        .locator('.console-tabs button')
+        .first()
+        .evaluate((n) => parseFloat(getComputedStyle(n).fontSize)),
+    ).toBeLessThanOrEqual(14)
+    await page.screenshot({
+      path: `test-results/corrected-home-${viewport.width}x${viewport.height}.png`,
+    })
+  }
+  await expect(page.locator('.record-icon circle')).toHaveCount(2)
+  await settings(page)
+  await expect(page.getByRole('dialog')).toHaveCSS('scrollbar-width', 'thin')
+  await page.screenshot({ path: 'test-results/corrected-daq-popup.png' })
 })

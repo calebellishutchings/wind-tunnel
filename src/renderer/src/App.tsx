@@ -8,13 +8,12 @@ import {
   Settings,
   Link,
   Unlink,
-  Octagon,
 } from 'lucide-react'
 import type { Action, Result, Snapshot } from '../../shared/model'
 import type { TrendPoint } from './TrendChart'
 import { Panel } from './components/ui'
 import { PressureGrid, ChannelTable } from './views/Measurements'
-import { Home, HomeSettings, targetError } from './views/Home'
+import { Home, HomeSettings, RecordIcon, targetError } from './views/Home'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Toast } from './components/Toast'
 import { Turbine } from './components/Turbine'
@@ -59,7 +58,6 @@ export function App() {
   const [modal, setModal] = useState<'DAQ' | 'Page' | null>(null)
   const [pageSettingsHost, setPageSettingsHost] = useState<HTMLDivElement | null>(null)
   const [settingsTab, setSettingsTab] = useState('General')
-  const [authorized, setAuthorized] = useState<import('../../shared/model').PortInfo[]>([])
   const [enabled, setEnabled] = useState(false)
   const [stopping, setStopping] = useState(false)
   const autoAttempted = useRef(false)
@@ -261,30 +259,27 @@ export function App() {
     const result = await window.tunnel.act({ type: 'daq-connect', path, baudRate })
     if (!result.ok) throw Error(result.error)
   }, [])
+  const connectDetected = useCallback(async () => {
+    const ports = await window.tunnel.listPorts()
+    if (!ports.ok) throw Error(ports.error)
+    const boards = ports.value.filter(isDaqPort)
+    const path = preferredDaqPath(boards)
+    if (!path)
+      throw Error(
+        boards.length
+          ? 'Multiple DAQ boards detected. Select the board in DAQ Settings → Advanced.'
+          : 'DAQ not detected. Check USB and power. For first-time USB permission, use DAQ Settings → Advanced → Choose DAQ device.',
+      )
+    await connect(path)
+  }, [connect])
   useEffect(() => {
     if (autoAttempted.current) return
     autoAttempted.current = true
     void run(async () => {
-      const ports = await window.tunnel.listPorts()
-      if (!ports.ok) return ports
-      setAuthorized(ports.value)
-      const boards = ports.value.filter(isDaqPort)
-      if (!boards.length)
-        return {
-          ok: false,
-          error:
-            'DAQ not detected. Connect the board, then click the green connect icon to grant USB access.',
-        }
-      const path = preferredDaqPath(boards)
-      if (!path)
-        return {
-          ok: false,
-          error: 'Multiple DAQ boards detected. Select the board in DAQ Settings → Advanced.',
-        }
-      await connect(path)
+      await connectDetected()
       return { ok: true, value: undefined }
     })
-  }, [connect, run])
+  }, [connectDetected, run])
   useEffect(() => {
     if (!error && !notice) return
     const timer = setTimeout(() => {
@@ -300,37 +295,11 @@ export function App() {
     const message = snapshot?.fan.error
     if (message) setError((current) => current || message)
   }, [snapshot?.fan.error])
-  const reconnect = () => {
-    // Begin the chooser in this click's activation, before an asynchronous port refresh.
-    const selection =
-      authorized.filter(isDaqPort).length === 0 ? window.tunnel.requestPort('daq') : null
+  const reconnect = () =>
     void run(async () => {
-      if (selection) {
-        const chosen = await selection
-        if (!chosen.ok) return chosen
-        if (!chosen.value)
-          return {
-            ok: false,
-            error: 'Device selection canceled. Click the green connect icon to try again.',
-          }
-        await connect(chosen.value.path)
-      } else {
-        const ports = await window.tunnel.listPorts()
-        if (!ports.ok) return ports
-        setAuthorized(ports.value)
-        const path = preferredDaqPath(ports.value)
-        if (!path)
-          return {
-            ok: false,
-            error: ports.value.some(isDaqPort)
-              ? 'Multiple DAQ boards detected. Select the board in DAQ Settings → Advanced.'
-              : 'DAQ unplugged or permission removed. Reconnect it, then click the green connect icon again.',
-          }
-        await connect(path)
-      }
+      await connectDetected()
       return { ok: true, value: undefined }
     }, 'DAQ connected. Fan output verified at zero.')
-  }
   const disconnect = () => {
     live.cancel()
     setSettings((old) => ({ ...old, requestedPercent: 0, requestedMph: 0 }))
@@ -461,7 +430,7 @@ export function App() {
                 disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
                 onClick={record}
               >
-                <Activity size={17} />
+                <RecordIcon />
                 {s.recording.active ? 'Stop recording' : 'Record data'}
               </button>
             </div>
@@ -556,17 +525,6 @@ export function App() {
           </>
         )}
       </main>
-      <div className="console-utility">
-        <span title="Wind tunnel web interface">v0.10.0</span>
-        <button
-          aria-label="Emergency Stop"
-          title="Requests DAC zero, stops Pitot and blocks nonzero commands. Use physical VFD Stop if needed."
-          onClick={() => void act({ type: 'emergency-stop' })}
-        >
-          <Octagon size={15} />
-          Emergency Stop
-        </button>
-      </div>
       {(error || notice) && (
         <Toast
           key={error || notice}

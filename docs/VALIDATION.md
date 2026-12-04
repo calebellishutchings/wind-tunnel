@@ -1,6 +1,12 @@
 # Validation record
 
-## Current release: reference console redesign v0.10.0 — December 3, 2026
+## Current release: desktop layout and reconnect corrections v0.10.1
+
+Home fills the browser viewport with no page scrollbar at desktop and zoomed sizes. The outer container, visible version and Emergency Stop control are removed. Font sizes and chrome are compact, the turbine follows the reference geometry, and chart viewBox dimensions track the actual container so text is never stretched. Tunnel settings are a bordered bottom button; recording has an inner red dot; scrolling surfaces have themed thin scrollbars.
+
+Browser checks assert viewport fit, exact top-left alignment, equal SVG scale and native CSS-pixel chart labels at 1280×720, 1440×900, 1920×1080, 2560×1400 and 1035×690. A device authorized after page load is found by a fresh toolbar scan with zero chooser calls. First-time permission, cancellation and denial are tested through Advanced settings. These checks use isolated fixture devices only.
+
+## Previous release: reference console redesign v0.10.0 — December 3, 2026
 
 The reference map is in [INTERFACE.md](INTERFACE.md). Home uses the supplied charcoal/gray/blue/green visual design, horizontal tabs, live speed control with explicit Start/Stop, time-windowed dual speed traces and recording. DAQ and per-tab settings use dismissible native modal dialogs; notifications use the browser top layer and animate downwards. The DAQ auto-connects only when exactly one matching previously authorized device is present. No nonzero output resumes after reconnect.
 
