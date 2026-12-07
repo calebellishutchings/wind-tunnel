@@ -8,6 +8,10 @@ Browser acquisition and control for the ENS wind tunnel, using desktop **Edge or
 
 The original desktop application is preserved on the `electron-app` branch at `f6b4492`; `main` is the browser application. Existing dated capture/commissioning/distribution documents describe the Electron releases and remain historical evidence.
 
+## DAQ firmware
+
+The December 7, 2026 Rev. 2 firmware resolves the backpack zero dropouts and the absolute-pressure NaNs. See the [firmware notes and bench results](docs/DAQ-PRESSURE-FIRMWARE-2026-12-07.md) or [download the RP2350B UF2](https://calebellishutchings.github.io/wind-tunnel/firmware/ens-daq-rev2-pressure-fixes-2026-12-07.uf2).
+
 ## Connect and operate
 
 1. Open the deployed site over HTTPS, or a local development build over localhost. Use the USB-connected computer; the website does not remotely control another computer's ports.
