@@ -415,7 +415,7 @@ export function App() {
         ))}
       </nav>
       <main
-        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''} ${page === 'Pitot' ? 'pitot-workspace' : ''}`}
+        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''} ${page === 'Pitot' ? 'pitot-workspace' : ''} ${page === 'Force Balance' ? 'sting-workspace' : ''}`}
       >
         {s.emergencyStopped && (
           <div role="alert" className="emergency-banner">

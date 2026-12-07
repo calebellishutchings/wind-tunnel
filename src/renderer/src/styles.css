@@ -3246,3 +3246,191 @@ td {
     animation: none;
   }
 }
+
+/* Sting-only graph cards fill the workspace; supporting data lives in Settings. */
+.console-workspace.sting-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.sting-workspace > .compact-page-heading {
+  flex: 0 0 auto;
+}
+.sting-page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.sting-page-layout.with-raw {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sting-graph-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #b9c1cc;
+  border-radius: 7px;
+  background: #fff;
+}
+.sting-graph-card > header {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #c4cbd5;
+  background: #d3d7de;
+}
+.sting-graph-card h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sting-force-readouts,
+.sting-raw-readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  flex: 0 0 auto;
+  margin: 8px 0;
+  padding: 12px 14px;
+  background: #f4f5f7;
+}
+.sting-force-readout:last-child {
+  text-align: right;
+}
+.sting-page-layout.with-raw .sting-force-readouts,
+.sting-page-layout.with-raw .sting-raw-readouts {
+  min-height: 144px;
+  align-content: center;
+}
+.sting-readout-label,
+.sting-readout-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sting-force-readout:last-child .sting-readout-label,
+.sting-force-readout:last-child .sting-readout-detail {
+  justify-content: flex-end;
+}
+.sting-readout-label strong,
+.sting-raw-readouts strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #596576;
+}
+.sting-readout-label i,
+.sting-raw-readouts i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+.sting-readout-label button {
+  padding: 4px 7px;
+  font-size: 11px;
+  gap: 4px;
+  background: #fff;
+}
+.sting-force-value {
+  margin-top: 8px;
+  font-size: 25px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sting-force-value > span,
+.sting-raw-value > span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #647084;
+}
+.sting-readout-detail {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #718093;
+  flex-wrap: wrap;
+}
+.sting-readout-detail .quality {
+  font-size: 9px;
+  gap: 4px;
+}
+.sting-readout-detail .quality > span {
+  width: 5px;
+  height: 5px;
+}
+.sting-raw-value {
+  margin-top: 6px;
+  font-size: 21px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sting-raw-multiples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.sting-raw-multiples > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #e2e6ec;
+}
+.sting-raw-multiples h3 {
+  margin: 6px 10px 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #596576;
+}
+.sting-graph-empty {
+  margin: auto;
+  padding: 16px;
+  font-size: 12px;
+  color: #647084;
+}
+.sting-settings > .sting-raw-card {
+  height: 400px;
+  margin-bottom: 14px;
+}
+.sting-raw-toggle {
+  gap: 12px;
+  margin: 14px 0;
+}
+.sting-raw-toggle input {
+  accent-color: #407ed1;
+}
+@media (max-width: 800px) {
+  .sting-force-readouts,
+  .sting-raw-readouts {
+    gap: 8px;
+    padding: 10px;
+  }
+  .sting-readout-label {
+    flex-wrap: wrap;
+  }
+  .sting-force-value {
+    font-size: 23px;
+  }
+  .sting-raw-value {
+    font-size: 18px;
+  }
+}
+@media (max-width: 620px) {
+  .sting-page-layout.with-raw {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .sting-page-layout.with-raw .sting-force-readouts,
+  .sting-page-layout.with-raw .sting-raw-readouts {
+    min-height: 0;
+  }
+}

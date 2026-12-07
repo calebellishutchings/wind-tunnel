@@ -1,13 +1,23 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { RotateCcw } from 'lucide-react'
 import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
 import { forceIn, measuredForce, type ForceUnit, type StingSample } from '../../../domain/sting'
 import { Panel, QualityBadge, format } from '../components/ui'
-import { MultiTrendChart } from '../MultiTrendChart'
+import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
-import { SensorPlots } from './SensorPlots'
+import { PressureTrend } from './Pressure'
 
 const key = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
+const rawViewKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-show-raw`
+const bridges = CHANNELS.filter((c) => c.bank === 2)
+function loadRawView(): boolean {
+  try {
+    return localStorage.getItem(rawViewKey) === 'true'
+  } catch {
+    return false
+  }
+}
 function loadAxes(): { normal: string; axial: string } {
   try {
     const axes = JSON.parse(localStorage.getItem(key) ?? 'null')
@@ -46,6 +56,20 @@ export function StingPage({
   const [unit, setUnit] = useState<ForceUnit>('N')
   const [message, setMessage] = useState('')
   const [exporting, setExporting] = useState(false)
+  const [showRaw, setShowRaw] = useState(loadRawView)
+  const [rawSelected, setRawSelected] = useState(bridges.map((c) => c.id))
+  const [rawLayout, setRawLayout] = useState('overlay')
+  const rawHistory = (
+    <StingRawHistory snapshot={s} history={history} selected={rawSelected} layout={rawLayout} />
+  )
+  const changeRawView = (show: boolean) => {
+    setShowRaw(show)
+    try {
+      localStorage.setItem(rawViewKey, String(show))
+    } catch {
+      setMessage('Raw history display is available for this visit; browser storage is unavailable.')
+    }
+  }
   const choose = (normal: string, axial: string) => {
     setAxes({ normal, axial })
     try {
@@ -93,7 +117,7 @@ export function StingPage({
     }
   }
   const configuration = (
-    <>
+    <div className="sting-settings">
       <Panel title="Sting measurements" subtitle="Live bridge readings · normal and axial force">
         <p className="help-text">
           The installation LabVIEW VI uses Normal = Bridge 2 and Axial = Bridge 3; its user manual
@@ -158,69 +182,56 @@ export function StingPage({
           </label>
         ))}
       </div>
-    </>
-  )
-  return (
-    <>
-      {settingsHost && createPortal(configuration, settingsHost)}
-      <div className="two-columns">
-        {(['normal', 'axial'] as const).map((axis, i) => {
-          const id = axes[axis],
-            m = s.measurements[id],
-            value = measuredForce(m),
-            label = i ? 'Axial' : 'Normal'
-          return (
-            <Panel
-              key={axis}
-              title={`${label} force`}
-              subtitle={`${id} · ${m?.unit === 'N' ? 'saved N calibration' : 'raw counts — calibration required'}`}
-            >
-              <div className="airspeed-value" data-testid={`sting-${axis}`}>
-                {format(value === null ? null : forceIn(value, unit), 3)} <span>{unit}</span>
-              </div>
-              <div className="detail-line">
-                <span>Live bridge counts</span>
-                <strong data-testid={`sting-${axis}-raw`}>
-                  {m?.rawSpecial ?? format(m?.raw, 0)}
-                </strong>
-              </div>
-              <div className="detail-line">
-                <span>Quality</span>
-                <QualityBadge quality={m?.quality ?? 'missing'} />
-              </div>
-              <p className="help-text">
-                Calibration version {m?.calibrationVersion ?? 0}.{' '}
-                {m?.unit !== 'N'
-                  ? 'Live raw readings are available below. Apply the LabVIEW preset or fit this bridge in Calibration to display force.'
-                  : 'Tare changes the host calibration for future samples; original counts remain recorded.'}
-              </p>
-              <button
-                disabled={pending || s.disconnecting || value === null}
-                onClick={() => act({ type: 'tare', channelId: id })}
-              >
-                Tare {label.toLowerCase()} force
-              </button>
-            </Panel>
-          )
-        })}
-      </div>
-      <Panel
-        title="Normal and axial force history"
-        subtitle={`Calibrated samples in ${unit} · original calibration at acquisition time`}
-      >
-        <MultiTrendChart
-          unit={unit}
-          series={(['normal', 'axial'] as const).map((axis, i) => ({
-            id: axis,
-            label: i ? 'Axial' : 'Normal',
-            color: i ? '#407fd5' : '#009e88',
-            points: (forceHistory[axes[axis]] ?? []).map((p) => ({
-              ...p,
-              value: p.value === null ? null : forceIn(p.value, unit),
-            })),
-          }))}
-        />
-      </Panel>
+      <details className="advanced-settings">
+        <summary>Advanced settings</summary>
+        <label className="setting-row sting-raw-toggle">
+          Show raw sting bridge history on page
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Show raw sting bridge history on page"
+            checked={showRaw}
+            onChange={(e) => changeRawView(e.target.checked)}
+          />
+        </label>
+        <label className="field">
+          Raw bridge graph layout
+          <select
+            aria-label="Raw bridge graph layout"
+            value={rawLayout}
+            onChange={(e) => setRawLayout(e.target.value)}
+          >
+            <option value="overlay">Overlay by unit</option>
+            <option value="separate">One plot per sensor</option>
+          </select>
+        </label>
+        <div className="sensor-toolbar">
+          <button onClick={() => setRawSelected(bridges.map((c) => c.id))}>All sensors</button>
+          <button onClick={() => setRawSelected([])}>Clear selection</button>
+          <span>{rawSelected.length} of 4 selected</span>
+        </div>
+        <div className="sensor-picker">
+          {bridges.map((c, i) => (
+            <label key={c.id} className={rawSelected.includes(c.id) ? 'selected' : ''}>
+              <input
+                type="checkbox"
+                aria-label={`Plot ${c.id}`}
+                checked={rawSelected.includes(c.id)}
+                onChange={() =>
+                  setRawSelected((old) =>
+                    old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id],
+                  )
+                }
+              />
+              <i style={{ background: seriesColor(i) }} />
+              <span>
+                {c.name}
+                <small>{c.id}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </details>
       <Panel
         title="Sting sampled data"
         subtitle="LabVIEW-style point samples · up to 1000 rows · retained while navigating this visit"
@@ -287,15 +298,136 @@ export function StingPage({
           ))}
         </div>
       </Panel>
-      <SensorPlots
-        channels={CHANNELS.filter((c) => c.bank === 2)}
-        history={history}
-        snapshot={s}
-        initiallyAll
-        title="Raw sting bridge history"
-        popupSettings
-        settingsHost={settingsHost}
-      />
+      {!showRaw && rawHistory}
+    </div>
+  )
+  return (
+    <>
+      {settingsHost && createPortal(configuration, settingsHost)}
+      <div className={`sting-page-layout ${showRaw ? 'with-raw' : ''}`}>
+        <section className="sting-graph-card sting-force-card">
+          <header>
+            <h2>Normal and axial force history</h2>
+          </header>
+          <div className="sting-force-readouts">
+            {(['normal', 'axial'] as const).map((axis, i) => {
+              const id = axes[axis],
+                m = s.measurements[id],
+                value = measuredForce(m)
+              const label = i ? 'Axial' : 'Normal',
+                color = i ? '#407fd5' : '#009e88'
+              return (
+                <div key={axis} className="sting-force-readout">
+                  <div className="sting-readout-label">
+                    <strong>
+                      <i style={{ background: color }} />
+                      {label} force
+                    </strong>
+                    <button
+                      disabled={pending || s.disconnecting || value === null}
+                      aria-label={`Tare ${label.toLowerCase()} force`}
+                      title={`Tare ${label.toLowerCase()} force`}
+                      onClick={() => act({ type: 'tare', channelId: id })}
+                    >
+                      <RotateCcw size={13} /> Tare
+                    </button>
+                  </div>
+                  <div
+                    className="sting-force-value"
+                    data-testid={`sting-${axis}`}
+                    style={{ color }}
+                    title={`${id} · calibration version ${m?.calibrationVersion ?? 0}${m?.unit !== 'N' ? ' · force calibration required' : ''}`}
+                  >
+                    {format(value === null ? null : forceIn(value, unit), 3)} <span>{unit}</span>
+                  </div>
+                  <div className="sting-readout-detail" title={`Live bridge counts · ${id}`}>
+                    <span>
+                      <span data-testid={`sting-${axis}-raw`}>
+                        {m?.rawSpecial ?? format(m?.raw, 0)}
+                      </span>{' '}
+                      counts
+                    </span>
+                    <QualityBadge quality={m?.quality ?? 'missing'} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <PressureTrend
+            unit={unit}
+            label="Normal and axial force history"
+            series={(['normal', 'axial'] as const).map((axis, i) => ({
+              id: axis,
+              label: i ? 'Axial' : 'Normal',
+              color: i ? '#407fd5' : '#009e88',
+              points: (forceHistory[axes[axis]] ?? []).map((p) => ({
+                ...p,
+                value: p.value === null ? null : forceIn(p.value, unit),
+              })),
+            }))}
+          />
+        </section>
+        {showRaw && rawHistory}
+      </div>
     </>
+  )
+}
+
+function StingRawHistory({
+  snapshot: s,
+  history,
+  selected,
+  layout,
+}: {
+  snapshot: Snapshot
+  history: Record<string, TrendPoint[]>
+  selected: string[]
+  layout: string
+}) {
+  const chosen = bridges.filter((c) => selected.includes(c.id))
+  const series = chosen.map((c) => ({
+    id: c.id,
+    label: c.name,
+    color: seriesColor(bridges.indexOf(c)),
+    points: history[c.id] ?? [],
+  }))
+  return (
+    <section className="sting-graph-card sting-raw-card">
+      <header>
+        <h2>Raw sting bridge history</h2>
+      </header>
+      <div className="sting-raw-readouts">
+        {chosen.map((c) => {
+          const m = s.measurements[c.id],
+            color = seriesColor(bridges.indexOf(c))
+          return (
+            <div key={c.id} title={`${c.id} · ${m?.quality ?? 'missing'}`}>
+              <strong>
+                <i style={{ background: color }} />
+                {c.name}
+              </strong>
+              <div className="sting-raw-value" style={{ color }}>
+                {m?.quality === 'good' ? (m.rawSpecial ?? format(m.raw, 0)) : '—'}{' '}
+                <span>counts</span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {!series.length ? (
+        <p className="sting-graph-empty">Select bridges in Sting Settings → Advanced settings.</p>
+      ) : layout === 'overlay' ? (
+        <PressureTrend unit="counts" label="Raw sting bridge history" series={series} />
+      ) : (
+        <div className="sting-raw-multiples">
+          {series.map((item) => (
+            <section key={item.id}>
+              <h3>{item.label}</h3>
+              <PressureTrend unit="counts" label={`${item.label} raw history`} series={[item]} />
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
