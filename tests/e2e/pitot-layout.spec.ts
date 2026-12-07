@@ -85,7 +85,7 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
           return (
             left.bottom <= innerHeight &&
             right.bottom <= innerHeight &&
-            right.width < left.width &&
+            right.width > left.width &&
             document.documentElement.scrollHeight <= innerHeight &&
             document.querySelector('.pitot-workspace')!.scrollHeight <=
               document.querySelector('.pitot-workspace')!.clientHeight &&

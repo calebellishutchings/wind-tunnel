@@ -224,7 +224,7 @@ function PitotPosition({
     observer.observe(host.current!)
     return () => observer.disconnect()
   }, [])
-  const side = Math.max(25, Math.min(size.width - 70 - 8 - 60 - 16, size.height - 44 - 8 - 54 - 16))
+  const side = Math.max(25, Math.min(size.width - 84 - 8 - 60 - 16, size.height - 44 - 8 - 38 - 16))
   const width = side + 60,
     height = side + 44
   const limit = (axis: 'x' | 'y', n: number) =>
@@ -260,8 +260,7 @@ function PitotPosition({
     )
   }
   const input = (axis: 'x' | 'y') => (
-    <label>
-      {axis.toUpperCase()} target <span>(mm)</span>
+    <label className="pitot-target-field" title={`${axis.toUpperCase()} target in millimeters`}>
       <input
         aria-label={`Pitot ${axis.toUpperCase()} target`}
         type="number"
@@ -269,14 +268,16 @@ function PitotPosition({
         max={PITOT_LIMITS_MM[axis]}
         step="0.5"
         value={target[axis]}
+        style={{ width: `${Math.max(1, String(target[axis]).length)}ch` }}
         disabled={disabled}
         onChange={(e) => change(axis, e.target.valueAsNumber)}
       />
+      <span aria-hidden="true">mm</span>
     </label>
   )
   return (
     <div ref={host} className="pitot-position-region">
-      <div className="pitot-position-layout" style={{ width: width + 78 }}>
+      <div className="pitot-position-layout" style={{ width: width + 92 }}>
         <div className="pitot-axis-control pitot-axis-y">
           {stepButton('y', true)}
           {input('y')}
