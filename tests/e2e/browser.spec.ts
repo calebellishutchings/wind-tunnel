@@ -265,8 +265,10 @@ test('fan preview, acquisition stop/start, force calibration, emergency stop and
   await expect(page.getByText('strain2 · version 2', { exact: true })).toBeVisible()
   if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Sting', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Normal force', exact: true })).toBeVisible()
-  await expect(page.locator('.airspeed-value').first()).not.toContainText('—')
+  await expect(
+    page.getByRole('heading', { name: 'Normal and axial force history', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByTestId('sting-normal')).not.toContainText('—')
   await expect(page.getByRole('button', { name: 'Emergency Stop', exact: true })).toHaveCount(0)
   await page.evaluate(() => window.tunnel.act({ type: 'emergency-stop' }))
   await expect(page.getByRole('alert')).toContainText('NONZERO OUTPUT BLOCKED')
