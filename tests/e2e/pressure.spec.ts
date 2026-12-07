@@ -17,8 +17,8 @@ test('three-second pressure tares, absolute pressure preservation, offsets, labe
     await window.tunnel.act({ type: 'acquisition', running: false, periodMs: 100 })
     await window.tunnel.act({ type: 'acquisition', running: true, periodMs: 100 })
   })
-  await page.getByRole('button', { name: 'Tare', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('3 seconds')
+  await expect(page.getByRole('button', { name: 'Tare', exact: true })).toBeDisabled()
+  await expect(page.locator('#pressure-tare-status')).toContainText('3 seconds')
   await page.clock.runFor(3500)
   const before = await page.evaluate(async () => ({
     s: await window.tunnel.snapshot(),
@@ -118,8 +118,8 @@ test('three-second pressure tares, absolute pressure preservation, offsets, labe
   await page.clock.runFor(3500)
   const offsets = (await page.evaluate(() => window.tunnel.snapshot())).measurements.array1
     ?.pressureTareOffset
-  await page.getByRole('button', { name: 'Tare', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('array24')
+  await expect(page.getByRole('button', { name: 'Tare', exact: true })).toBeDisabled()
+  await expect(page.locator('#pressure-tare-status')).toContainText('array24')
   expect(
     (await page.evaluate(() => window.tunnel.snapshot())).measurements.array1?.pressureTareOffset,
   ).toBe(offsets)

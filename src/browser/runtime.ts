@@ -1,7 +1,6 @@
 import type { Result, Snapshot, TunnelApi } from '../shared/model'
 import type { SaveFileHandle } from '../shared/browser'
 import { CHANNELS } from '../shared/model'
-import { isPitotPort } from '../shared/pitot'
 import { TunnelService } from '../main/tunnel-service'
 import { SettingsStore } from '../infrastructure/settings'
 import { Recorder, recordingCsv } from '../infrastructure/recording'
@@ -83,6 +82,8 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   let shuttingDown = false
   let connectionRevision = 0
   let hardwareRequests = 0
+  let autoConnectPitot = true
+  let automaticPitotAttempt: Promise<void> | null = null
   let shutdown: Promise<Result> | null = null
   const currentSnapshot = () => {
     const snapshot = service.snapshot()
@@ -332,6 +333,8 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       })
     },
     pitotAct(action) {
+      if (action.type === 'disconnect') autoConnectPitot = false
+      else if (action.type === 'connect') autoConnectPitot = true
       if (wind.active) void wind.cancel('Sweep stopped because the Pitot controller was operated.')
       const requestedRevision = connectionRevision
       return result(async () => {
@@ -341,7 +344,14 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
         if (connecting) hardwareRequests++
         try {
           if (connecting) {
-            if (serialRegistry.pitotPorts().length !== 1) await serialRegistry.request('pitot')
+            await serialRegistry.refresh()
+            const ports = serialRegistry.pitotPorts()
+            if (ports.length !== 1)
+              throw Error(
+                ports.length
+                  ? 'Multiple Pitot controllers detected. Select one in Pitot Settings → Advanced connection settings → Choose Pitot device.'
+                  : 'Pitot not detected. Check USB and power. For first-time USB permission, use Pitot Settings → Advanced connection settings → Choose Pitot device.',
+              )
             await hardwareLock.acquire()
             if (shuttingDown || requestedRevision !== connectionRevision)
               throw Error('Connection canceled by Disconnect')
@@ -401,6 +411,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     listRecordings: () => result(() => recorder.storage.list()),
     disconnect() {
       if (shutdown) return shutdown
+      autoConnectPitot = false
       shuttingDown = true
       void wind.cancel('Sweep stopped by Disconnect.')
       connectionRevision++
@@ -480,9 +491,32 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     service.diagnostic('warning', String(error))
   }
   setInterval(publish, 100)
+  function connectAutomaticPitot(): Promise<void> {
+    if (automaticPitotAttempt) return automaticPitotAttempt
+    automaticPitotAttempt = (async () => {
+      if (!autoConnectPitot || shuttingDown || service.snapshot().pitot.status !== 'disconnected')
+        return
+      await serialRegistry.refresh()
+      if (!autoConnectPitot || shuttingDown || service.snapshot().pitot.status !== 'disconnected')
+        return
+      if (serialRegistry.pitotPorts().length === 1) await api.pitotAct({ type: 'connect' })
+    })()
+      .catch((error) => service.diagnostic('warning', `Pitot discovery: ${String(error)}`))
+      .finally(() => {
+        automaticPitotAttempt = null
+      })
+    return automaticPitotAttempt
+  }
+  navigator.serial?.addEventListener('connect', () => {
+    void connectAutomaticPitot()
+  })
+  window.addEventListener('focus', () => {
+    void connectAutomaticPitot()
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && wind.active)
       void wind.cancel('Sweep stopped because this tab was hidden.')
+    if (!document.hidden) void connectAutomaticPitot()
   })
   window.addEventListener('beforeunload', (event) => {
     if (ownsHardware() || recorder.active || service.snapshot().disconnecting || fileOperation) {
@@ -491,7 +525,6 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     }
   })
   // Grant-free listing only. First-time access is always an explicit browser prompt.
-  if (authorized && serialRegistry.list().filter(isPitotPort).length === 1)
-    void api.pitotAct({ type: 'connect' })
+  if (authorized) void connectAutomaticPitot()
   return api
 }

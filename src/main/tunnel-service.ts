@@ -117,6 +117,13 @@ export class TunnelService {
       disconnecting: this.disconnecting,
       pitot: this.pitot.snapshot(),
       fan: this.fan.snapshot(),
+      pressureTare: {
+        sources: this.pressureTareAvailability(['press1', 'press2'], now),
+        array: this.pressureTareAvailability(
+          CHANNELS.filter((c) => c.bank === 6).map((c) => c.id),
+          now,
+        ),
+      },
       at: now,
       airspeedAtmosphere:
         this.daq.state === 'connected' &&
@@ -148,6 +155,30 @@ export class TunnelService {
     const event = { id: ++this.diagnosticId, at: Date.now(), level, message }
     this.diagnostics = [...this.diagnostics.slice(-99), event]
     this.recorder.append({ type: 'diagnostic', ...event })
+  }
+  private pressureTareAvailability(ids: string[], now: number): { ready: boolean; reason: string } {
+    let reason = ''
+    const fan = this.fan.snapshot()
+    if (this.disconnecting) reason = 'Disconnect is in progress.'
+    else if (this.daq.state !== 'connected') reason = 'Connect the DAQ to tare pressure.'
+    else if (this.emergencyStopped) reason = 'Reset the command block before taring pressure.'
+    else if (this.acquisition !== 'running')
+      reason = 'Start acquisition and collect 3 seconds of pressure readings.'
+    else if (fan.requestedMillivolts > 0 || (fan.confirmedMillivolts ?? 0) > 0)
+      reason = 'Stop tunnel to tare pressure.'
+    else if (!isFanZeroConfirmed(fan))
+      reason =
+        fan.status === 'sending'
+          ? 'Waiting for the DAQ to acknowledge zero fan output.'
+          : 'Verify fan zero, then collect 3 seconds of pressure readings.'
+    else {
+      try {
+        this.pressureTare.average(ids, now, Math.min(1500, this.periodMs * 1.5 + 75))
+      } catch (error) {
+        reason = error instanceof Error ? error.message : String(error)
+      }
+    }
+    return { ready: !reason, reason }
   }
   private calibration(id: string): Calibration {
     return (

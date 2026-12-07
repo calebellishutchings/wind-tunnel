@@ -1,4 +1,5 @@
 import type { TrendPoint } from './TrendChart'
+import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
 export interface PlotSeries {
   id: string
   label: string
@@ -8,6 +9,9 @@ export interface PlotSeries {
 export const seriesColor = (index: number): string =>
   `hsl(${(index * 137.508 + 165) % 360} 64% 38%)`
 export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: string }) {
+  const last = Date.now(),
+    first = last - SENSOR_TREND_WINDOW_MS
+  series = series.map((item) => ({ ...item, points: recentTrendPoints(item.points, last) }))
   const points = series.flatMap((s) => s.points)
   const values = points.flatMap((p) =>
     p.value !== null && Number.isFinite(p.value) ? [p.value] : [],
@@ -17,8 +21,6 @@ export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: 
   const span = Math.max(max - min, Math.abs(max) * 0.000001, 0.01)
   const low = min - span * 0.1,
     high = max + span * 0.15
-  const first = points.length ? Math.min(...points.map((p) => p.at)) : 0
-  const last = points.length ? Math.max(...points.map((p) => p.at)) : 1
   const x = (at: number) => 95 + ((at - first) / (last - first || 1)) * 750
   const y = (value: number) => 224 - ((value - low) / (high - low)) * 202
   const path = (data: TrendPoint[]) => {
@@ -41,6 +43,7 @@ export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: 
         className="trend-chart"
         viewBox="0 0 870 270"
         role="img"
+        data-window-ms={SENSOR_TREND_WINDOW_MS}
         aria-label={`${series.length} sensor trends in ${unit}`}
       >
         {[0, 1, 2, 3, 4].map((t) => {

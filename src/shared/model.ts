@@ -124,6 +124,7 @@ export interface FanState {
   error: string | null
 }
 export interface Snapshot {
+  pressureTare?: Record<'sources' | 'array', { ready: boolean; reason: string }>
   windSpeed?: WindSpeedState
   disconnecting: boolean
   pitot: PitotState

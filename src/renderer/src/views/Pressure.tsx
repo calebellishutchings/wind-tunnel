@@ -5,6 +5,7 @@ import { Panel, format, valid } from '../components/ui'
 import { PressureGrid } from './Measurements'
 import { seriesColor, type PlotSeries } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
+import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../../domain/trend-window'
 
 /** Pressure views have their own sizing; the other tabs retain their existing layout. */
 export function PressureGraphs({
@@ -195,6 +196,9 @@ export function PressureTrend({
     return () => observer.disconnect()
   }, [])
   const { width, height } = size
+  const last = Date.now(),
+    first = last - SENSOR_TREND_WINDOW_MS
+  series = series.map((item) => ({ ...item, points: recentTrendPoints(item.points, last) }))
   const small = height < 120
   const left = small ? 6 : width < 240 ? 38 : 52,
     right = Math.max(left + 1, width - 16),
@@ -207,8 +211,6 @@ export function PressureTrend({
   const span = Math.max(hi - lo, Math.abs(hi) * 0.002, 0.1),
     low = lo - span * 0.1,
     high = hi + span * 0.1
-  const last = all.length ? Math.max(...all.map((p) => p.at)) : 1000
-  const first = Math.min(all.length ? Math.min(...all.map((p) => p.at)) : 0, last - 1000)
   const x = (at: number) => left + ((at - first) / (last - first || 1)) * (right - left)
   const y = (v: number) => bottom - ((v - low) / (high - low)) * (bottom - top)
   const ticks = width < 240 ? 2 : 4
@@ -220,6 +222,7 @@ export function PressureTrend({
       <svg
         role="img"
         aria-label={label}
+        data-window-ms={SENSOR_TREND_WINDOW_MS}
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="xMidYMid meet"
       >

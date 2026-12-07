@@ -192,15 +192,22 @@ it('requires newly acquired zero-output samples for both pressure tare paths', a
     const pressureTare = { type: 'pressure-tare', scope: 'sources' }
     const channelTare = { type: 'tare', channelId: 'press1' }
     recordWindow()
+    expect(service.snapshot().pressureTare?.sources.ready).toBe(true)
     await service.act(pressureTare)
     await service.act({ type: 'fan-output', percent: 10 })
     recordWindow()
+    expect(service.snapshot().pressureTare?.sources).toEqual({
+      ready: false,
+      reason: 'Stop tunnel to tare pressure.',
+    })
     await expect(service.act(pressureTare)).rejects.toThrow('acknowledge zero fan output')
     await expect(service.act(channelTare)).rejects.toThrow('acknowledge zero fan output')
     await service.act({ type: 'fan-output', percent: 0 })
+    expect(service.snapshot().pressureTare?.sources.ready).toBe(false)
     await expect(service.act(pressureTare)).rejects.toThrow('3 seconds')
     await expect(service.act(channelTare)).rejects.toThrow('3 seconds')
     recordWindow()
+    expect(service.snapshot().pressureTare?.sources.ready).toBe(true)
     const before = transport.writes.length
     await service.act(channelTare)
     expect(service.snapshot().measurements.press1).toMatchObject({

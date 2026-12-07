@@ -18,7 +18,7 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { Toast } from './components/Toast'
 import { Turbine } from './components/Turbine'
 import { LiveFan } from '../../domain/live-fan'
-import { isFanZeroConfirmed } from '../../domain/fan'
+import { PressureTareControls } from './components/PressureTareControls'
 import { isDaqPort, preferredDaqPath } from '../../shared/daq-device'
 import { AcquisitionPanel } from './views/AcquisitionPanel'
 import { CalibrationPage } from './views/Calibration'
@@ -33,6 +33,7 @@ import { snapshotAirspeed } from '../../domain/measurements'
 import type { PitotAction } from '../../shared/pitot'
 import { StingPage } from './views/Sting'
 import type { StingSample } from '../../domain/sting'
+import { recentTrendPoints } from '../../domain/trend-window'
 
 type Page =
   | 'Main'
@@ -179,7 +180,7 @@ export function App() {
           const points = previous.at(-1)?.version === version ? previous : []
           if (points.at(-1)?.at === m.receivedAt) continue
           changed[m.channelId] = [
-            ...points.slice(-119),
+            ...recentTrendPoints(points, m.receivedAt).slice(-1999),
             { at: m.receivedAt, value: m.quality === 'good' ? m.value : null, version },
           ]
         }
@@ -193,7 +194,7 @@ export function App() {
           const points = old[m.channelId] ?? []
           if (points.at(-1)?.at === m.receivedAt) continue
           changed[m.channelId] = [
-            ...points.slice(-118),
+            ...recentTrendPoints(points, m.receivedAt).slice(-1998),
             ...(points.length && points.at(-1)?.version !== m.calibrationVersion
               ? [{ at: m.receivedAt - 0.01, value: null, version: m.calibrationVersion }]
               : []),
@@ -231,7 +232,7 @@ export function App() {
           const points = old[id] ?? []
           if (points.at(-1)?.at === measurement.receivedAt) continue
           changed[id] = [
-            ...points.slice(-119),
+            ...recentTrendPoints(points, measurement.receivedAt).slice(-1999),
             {
               at: measurement.receivedAt,
               value: measurement.quality === 'stale' ? null : measurement.raw,
@@ -452,28 +453,12 @@ export function App() {
                 />
               )}
               {(page === 'Pressure array' || page === 'Pressure graphs') && (
-                <button
-                  disabled={
-                    pending ||
-                    s.disconnecting ||
-                    s.daq.state !== 'connected' ||
-                    s.acquisition !== 'running' ||
-                    !isFanZeroConfirmed(s.fan)
-                  }
-                  onClick={() =>
-                    void run(
-                      () =>
-                        window.tunnel.act({
-                          type: 'pressure-tare',
-                          scope: page === 'Pressure array' ? 'array' : 'sources',
-                        }),
-                      'Pressure tare applied from the previous 3 steady seconds.',
-                    )
-                  }
-                  title="Stop the tunnel, let airflow settle, then tare from 3 steady seconds of readings"
-                >
-                  Tare
-                </button>
+                <PressureTareControls
+                  snapshot={s}
+                  scope={page === 'Pressure array' ? 'array' : 'sources'}
+                  pending={pending}
+                  run={run}
+                />
               )}
               <button
                 aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}

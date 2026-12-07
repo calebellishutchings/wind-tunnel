@@ -2763,6 +2763,19 @@ td {
   font-size: 13px;
   font-weight: 400;
 }
+.pressure-tare-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pressure-tare-reason {
+  max-width: min(26vw, 290px);
+  font-size: 11px;
+  color: #687486;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .pressure-small-multiples {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

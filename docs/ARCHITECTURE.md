@@ -13,7 +13,7 @@ The DAQ transport accepts only the RP2350 identity 2E8A:F00F. A browser registry
 
 The production decoder and command encoder use Uint8Array, DataView and TextDecoder. Binary bank counts, endian conventions, timestamps, diagnostics, raw zeros, signed values and nonfinite-value identities are unchanged. Unknown bytes and bounded unterminated text remain explicit protocol faults; the checksum-free firmware cannot provide guaranteed resynchronization.
 
-`TunnelService` retains the acquisition queue, clock, calibrations, raw monitor, fan state and measurement quality. It publishes immutable snapshots every 100 ms. React retains the original instrument pages, SVG plots, styles and bounded 120-point display histories. Full-rate recording is independent of display refresh and navigation.
+`TunnelService` retains the acquisition queue, clock, calibrations, raw monitor, fan state and measurement quality. It publishes immutable snapshots every 100 ms. Sensor display histories retain the preceding 20 seconds, capped at 2000 points per channel; their time axes stay at 20 seconds across inactive-tab gaps and page navigation. The Home speed chart retains its selectable time windows. Full-rate recording is independent of display refresh and navigation.
 
 Pressure-derived speed retains the two-second startup settling window, a separately aged last-valid atmospheric input capped at two seconds, and the small-negative differential-pressure clamp only for airspeed. Raw samples and recorded history are unchanged by display calculations or later calibration edits.
 
@@ -25,7 +25,9 @@ The browser registry checks USB identity again before reserving/opening a handle
 
 Fan output retains its exact acknowledgment requirement, initial zero, 0–3000 mV limit, 250-ms command pacing, immediate Emergency Stop latch and supersession of pending nonzero commands. Neither serial completion nor a DAC acknowledgment establishes actual VFD run state.
 
-Pitot retains its independent Marlin machine/UUID/emergency-parser checks, runtime settings verification, explicit X-then-Y homing, holding torque, conservative 360-mm bounds, end-zone motion planning, M400/M114 completion and fixed deadlines. No raw G-code, EEPROM write, firmware upload, Z move, automatic reset/resume or encoder claim is exposed. Previously authorized single-controller discovery can connect/home at page startup; first access requires the browser chooser.
+Pitot retains its independent Marlin machine/UUID/emergency-parser checks, runtime settings verification, explicit X-then-Y homing, holding torque, conservative 360-mm bounds, end-zone motion planning, M400/M114 completion and fixed deadlines. No raw G-code, EEPROM write, firmware upload, Z move, automatic reset/resume or encoder claim is exposed. Previously authorized single-controller discovery connects/homes at page startup and retries discovery when a controller arrives or the page regains focus. Explicit Disconnect suppresses automatic reconnection for the visit. The toolbar only rescans existing grants; first-time permission and ambiguous-device selection use Choose Pitot device under Pitot Settings → General → Advanced connection settings.
+
+Pressure tare retains its preceding three-second acquired-sample average, steady-pressure checks, fan-zero acknowledgment requirement and atomic channel updates. Its per-scope readiness and exact blocking reason are published in the snapshot. Both pressure pages display that reason while unavailable; a missing zero acknowledgment can be retried with Verify fan zero, followed by a fresh three-second window. Absolute pressure is preserved.
 
 ## Disconnect and page lifecycle
 

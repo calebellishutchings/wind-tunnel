@@ -57,7 +57,7 @@ test('all channels, original UI workflows, durable recording, CSV and acknowledg
   await expect(page.getByText('Recording hardware measurements', { exact: true })).toBeVisible()
   if (await page.getByRole('dialog').count()) await closeSettings(page)
   await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Recordings finalized')
+  await expect(page.locator('.console-toast')).toContainText('Recordings finalized')
   expect(
     await page.evaluate(() =>
       window.fixture.writes
@@ -72,9 +72,9 @@ test('all channels, original UI workflows, durable recording, CSV and acknowledg
   )
   await settings(page, 'Recordings')
   await page.getByRole('button', { name: 'Save run log (JSONL)', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Run log saved.')
+  await expect(page.locator('.console-toast')).toContainText('Run log saved.')
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('CSV saved.')
+  await expect(page.locator('.console-toast')).toContainText('CSV saved.')
   const files = await page.evaluate(() => window.fixture.files)
   const jsonl = Object.entries(files).find(([name]) => name.endsWith('.jsonl'))![1]
   const csv = Object.entries(files).find(([name]) => name.endsWith('.csv'))![1]
@@ -96,6 +96,10 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
   page,
 }) => {
   await page.getByRole('button', { name: 'Pitot', exact: true }).click()
+  await settings(page, 'General', 'Pitot')
+  await page.getByText('Advanced connection settings', { exact: true }).click()
+  await page.getByRole('button', { name: 'Choose Pitot device', exact: true }).click()
+  await closeSettings(page)
   await page.getByRole('button', { name: 'Connect and home Pitot', exact: true }).click()
   await expect(page.getByText('Connected · homed', { exact: true })).toBeVisible({ timeout: 10000 })
   await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()

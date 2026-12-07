@@ -12,7 +12,8 @@ import {
   Square,
   Unplug,
 } from 'lucide-react'
-import type { Snapshot } from '../../../shared/model'
+import type { PortInfo, Snapshot } from '../../../shared/model'
+import { isPitotPort } from '../../../shared/pitot'
 import type { OperatorSettings, PitotTarget } from '../../../shared/operator'
 import { PITOT_LIMITS_MM, type PitotAction, type PitotState } from '../../../shared/pitot'
 import { pitotDisplayPosition } from '../../../domain/pitot-motion'
@@ -117,12 +118,19 @@ export function PitotPage({
     <>
       {settingsHost &&
         createPortal(
-          <Panel title="Pitot serial transcript" subtitle="Controller traffic for this connection">
-            <pre className="pitot-transcript" aria-label="Pitot serial transcript">
-              {p.transcript.map((row) => `${row.direction.toUpperCase()} ${row.text}`).join('\n') ||
-                'No serial traffic'}
-            </pre>
-          </Panel>,
+          <>
+            <PitotConnectionSettings snapshot={s} act={pitotAct} pending={pitotPending} />
+            <Panel
+              title="Pitot serial transcript"
+              subtitle="Controller traffic for this connection"
+            >
+              <pre className="pitot-transcript" aria-label="Pitot serial transcript">
+                {p.transcript
+                  .map((row) => `${row.direction.toUpperCase()} ${row.text}`)
+                  .join('\n') || 'No serial traffic'}
+              </pre>
+            </Panel>
+          </>,
           settingsHost,
         )}
       <div className="pitot-page-layout">
@@ -217,6 +225,79 @@ export function PitotPage({
         </section>
       </div>
     </>
+  )
+}
+
+function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
+  const [ports, setPorts] = useState<PortInfo[]>([])
+  const [message, setMessage] = useState('')
+  const connected = !!s.pitot.path && s.pitot.status !== 'disconnected'
+  const discover = async () => {
+    const result = await window.tunnel.listPorts()
+    if (result.ok) setPorts(result.value.filter(isPitotPort))
+    else setMessage(result.error)
+  }
+  useEffect(() => {
+    void discover()
+  }, [])
+  const choose = async () => {
+    setMessage('')
+    const result = await window.tunnel.requestPort('pitot')
+    if (!result.ok) setMessage(result.error)
+    else if (!result.value) setMessage('Pitot device selection canceled. No controller was opened.')
+    else {
+      setMessage(`Selected ${result.value.path}. Connect and home when ready.`)
+      await discover()
+    }
+  }
+  return (
+    <Panel
+      title="Pitot connection"
+      action={
+        <button disabled={pending} onClick={() => void discover()}>
+          <Plug size={15} />
+          Scan ports
+        </button>
+      }
+    >
+      <div className="detail-line">
+        <span>Controller</span>
+        <strong>{s.pitot.path ?? (ports.length === 1 ? ports[0]!.path : 'Not connected')}</strong>
+      </div>
+      <details className="advanced-settings">
+        <summary>Advanced connection settings</summary>
+        <p className="panel-note">
+          Previously authorized controllers are detected automatically. First-time USB permission
+          requires the browser’s device picker here. Pitot baud rate: 115200.
+        </p>
+        <div className="button-pair">
+          <button disabled={pending || connected} onClick={() => void choose()}>
+            <Plug size={15} />
+            Choose Pitot device
+          </button>
+          <button
+            disabled={pending || connected || !ports.length}
+            onClick={() => void act({ type: 'connect' })}
+          >
+            <HomeIcon size={15} />
+            Connect selected Pitot
+          </button>
+        </div>
+        {ports.map((port) => (
+          <div className="detail-line" key={port.path}>
+            <span>{port.path}</span>
+            <strong>
+              {port.vendorId}:{port.productId}
+            </strong>
+          </div>
+        ))}
+        {message && (
+          <p role="status" className="panel-note">
+            {message}
+          </p>
+        )}
+      </details>
+    </Panel>
   )
 }
 

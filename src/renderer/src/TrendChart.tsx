@@ -1,16 +1,18 @@
+import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
 export interface TrendPoint {
   at: number
   value: number | null
 }
 export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: string }) {
+  const last = Date.now(),
+    first = last - SENSOR_TREND_WINDOW_MS
+  points = recentTrendPoints(points, last)
   const values = points.flatMap((p) => (p.value !== null ? [p.value] : []))
   const min = values.length ? Math.min(...values) : 0
   const max = values.length ? Math.max(...values) : 10
   const span = Math.max(max - min, Math.abs(max) * 0.000001, 0.01)
   const low = min - span * 0.1
   const high = max + span * 0.15
-  const first = points[0]?.at ?? 0
-  const last = points.at(-1)?.at ?? first + 1
   const x = (at: number) => 95 + ((at - first) / (last - first || 1)) * 750
   const y = (value: number) => 224 - ((value - low) / (high - low)) * 202
   let penDown = false
@@ -31,6 +33,7 @@ export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: strin
         className="trend-chart"
         viewBox="0 0 870 270"
         role="img"
+        data-window-ms={SENSOR_TREND_WINDOW_MS}
         aria-label={`Live trend in ${unit}, ${points.length} display updates`}
       >
         {[0, 1, 2, 3, 4].map((tick) => {
