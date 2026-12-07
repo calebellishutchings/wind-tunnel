@@ -100,8 +100,8 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
   await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeEnabled({
     timeout: 10000,
   })
-  await page.getByLabel('Pitot X target').fill('360')
-  await page.getByLabel('Pitot Y target').fill('360')
+  await page.getByLabel('Pitot X target', { exact: true }).fill('360')
+  await page.getByLabel('Pitot Y target', { exact: true }).fill('360')
   await page.getByRole('button', { name: 'Move Pitot', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.pitot.position?.x)))
@@ -121,8 +121,8 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
   await page.evaluate(() => {
     window.fixture.hold = 'M400'
   })
-  await page.getByLabel('Pitot X target').fill('0')
-  await page.getByLabel('Pitot Y target').fill('0')
+  await page.getByLabel('Pitot X target', { exact: true }).fill('0')
+  await page.getByLabel('Pitot Y target', { exact: true }).fill('0')
   await page.getByRole('button', { name: 'Move Pitot', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.pitot.status)))
@@ -245,7 +245,7 @@ test('fan preview, acquisition stop/start, force calibration, emergency stop and
   await percentage(page)
   await page.getByLabel('Fan percentage value').fill('5')
   await page.getByRole('button', { name: 'Pitot', exact: true }).click()
-  await page.getByLabel('Pitot X target').fill('20')
+  await page.getByLabel('Pitot X target', { exact: true }).fill('20')
   await page.getByRole('button', { name: 'Home', exact: true }).click()
   expect(await page.evaluate(() => window.fixture.writes.length)).toBe(before)
   await page.getByRole('button', { name: 'Start tunnel', exact: true }).click()

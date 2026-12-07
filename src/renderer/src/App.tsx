@@ -26,6 +26,7 @@ import { Hardware } from './views/Hardware'
 import { Sessions } from './views/Sessions'
 import { SensorPlots } from './views/SensorPlots'
 import { PitotPage } from './views/LabViews'
+import { PitotConnection } from './views/Pitot'
 import { CHANNELS } from '../../shared/model'
 import type { OperatorSettings } from '../../shared/operator'
 import { snapshotAirspeed } from '../../domain/measurements'
@@ -414,7 +415,7 @@ export function App() {
         ))}
       </nav>
       <main
-        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''}`}
+        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''} ${page === 'Pitot' ? 'pitot-workspace' : ''}`}
       >
         {s.emergencyStopped && (
           <div role="alert" className="emergency-banner">
@@ -442,6 +443,14 @@ export function App() {
                     : page}
             </h1>
             <div>
+              {page === 'Pitot' && (
+                <PitotConnection
+                  snapshot={s}
+                  act={pitotAct}
+                  pending={pitotPending}
+                  resetTarget={() => setSettings((old) => ({ ...old, target: { x: 0, y: 0 } }))}
+                />
+              )}
               {(page === 'Pressure array' || page === 'Pressure graphs') && (
                 <button
                   disabled={
@@ -509,6 +518,7 @@ export function App() {
             settings={settings}
             onSettings={onSettings}
             history={history}
+            settingsHost={pageSettingsHost}
             pitotAct={pitotAct}
             pitotPending={pitotPending || s.disconnecting}
           />

@@ -10,6 +10,7 @@ import {
   PITOT_UUID,
   PITOT_LIMITS_MM,
   type PitotState,
+  type PitotAction,
 } from '../shared/pitot'
 import { planPitotMove } from '../domain/pitot-motion'
 
@@ -23,6 +24,7 @@ interface Options {
 }
 /** One command in flight, no queued moves, no generic G-code API. All positions are open loop. */
 export class PitotService {
+  private connection: Promise<void> | null = null
   private state = initialPitot()
   private transport: DaqTransport | null = null
   private pending: {
@@ -45,6 +47,18 @@ export class PitotService {
   }
   async act(input: unknown): Promise<void> {
     const action = pitotActionSchema.parse(input)
+    if (action.type !== 'connect') return this.perform(action)
+    if (this.connection) return this.connection
+    if (this.transport && this.verified && this.state.homed && this.state.status === 'ready') return
+    const operation = this.perform(action)
+    this.connection = operation
+    try {
+      await operation
+    } finally {
+      if (this.connection === operation) this.connection = null
+    }
+  }
+  private async perform(action: PitotAction): Promise<void> {
     if (action.type === 'stop') return this.stop()
     if (action.type === 'disconnect') return this.disconnect()
     if (this.busy) throw Error('Pitot is busy; wait for completion or press Stop Pitot')
@@ -68,7 +82,8 @@ export class PitotService {
       this.state.homed = false
       this.state.position = null
       this.state.status = 'fault'
-      this.state.error = String(error)
+      if (!(error instanceof Error && error.message === 'Pitot stopped' && this.state.error))
+        this.state.error = String(error)
       this.diagnostic(`Pitot: ${String(error)}`)
       throw error
     } finally {

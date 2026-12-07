@@ -172,7 +172,7 @@ export function PressureArray({
   )
 }
 
-function PressureTrend({
+export function PressureTrend({
   series,
   unit,
   label,

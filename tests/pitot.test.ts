@@ -14,9 +14,11 @@ class MarlinFixture implements DaqTransport {
   overrides: Record<string, string> = {}
   hold: string | null = null
   closed = false
+  opens = 0
   x = 0
   y = 0
   async open(_o: unknown, events: typeof this.events) {
+    this.opens++
     this.events = events
   }
   emit(text: string) {
@@ -98,6 +100,19 @@ describe('Pitot motion ownership', () => {
     await service.act({ type: 'connect' })
     expect(fixture.writes.filter((c) => c === 'G28 X')).toHaveLength(2)
     expect(fixture.writes.some((c) => /M500|M502|M999|G92|G28$|G28 Z|^M84$/.test(c))).toBe(false)
+  })
+  it('shares an in-progress connection and reuses a valid homed connection without repeating G28', async () => {
+    const fixture = setup()
+    await Promise.all([service.act({ type: 'connect' }), service.act({ type: 'connect' })])
+    expect(fixture.opens).toBe(1)
+    expect(fixture.writes.filter((c) => c === 'G28 X')).toHaveLength(1)
+    expect(fixture.writes.filter((c) => c === 'G28 Y')).toHaveLength(1)
+    const writes = fixture.writes.length
+    await service.act({ type: 'connect' })
+    expect(fixture.writes).toHaveLength(writes)
+    expect(service.snapshot()).toMatchObject({ status: 'ready', homed: true })
+    await service.act({ type: 'home' })
+    expect(fixture.writes.filter((c) => c === 'G28 X')).toHaveLength(2)
   })
   it('uses the captured original identity/settings without executing the M503 report as commands', async () => {
     const fixture = setup()

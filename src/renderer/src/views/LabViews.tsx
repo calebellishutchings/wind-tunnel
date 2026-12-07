@@ -1,77 +1,9 @@
-import { channelLabel } from '../../../shared/model'
 import { useState } from 'react'
 import { CHANNELS, type Snapshot } from '../../../shared/model'
-import type { OperatorSettings } from '../../../shared/operator'
 import type { TrendPoint } from '../TrendChart'
-import { snapshotAirspeed, airspeedStatus, speedIn } from '../../../domain/measurements'
 import { Panel, format } from '../components/ui'
-import { PitotControls } from './OperatorControls'
 import { SensorPlots } from './SensorPlots'
-import type { PitotAction } from '../../../shared/pitot'
-export function PitotPage({
-  snapshot: s,
-  settings,
-  onSettings,
-  history,
-  pitotAct,
-  pitotPending,
-  settingsHost,
-}: {
-  settingsHost?: HTMLElement | null
-  snapshot: Snapshot
-  settings: OperatorSettings
-  onSettings: (s: OperatorSettings) => void
-  history: Record<string, TrendPoint[]>
-  pitotAct: (action: PitotAction) => unknown
-  pitotPending: boolean
-}) {
-  const result = snapshotAirspeed(s, settings.sources.pitot)
-  return (
-    <>
-      <div className="two-columns">
-        <PitotControls
-          snapshot={s}
-          act={pitotAct}
-          pending={pitotPending}
-          target={settings.target}
-          onChange={(target) => onSettings({ ...settings, target })}
-        />
-        <Panel
-          title="Pitot measurement"
-          subtitle={`Source ${channelLabel(settings.sources.pitot)} · verify physical tubing`}
-        >
-          <div className="airspeed-value">
-            {format(result ? speedIn(result.speed, settings.unit) : null)}{' '}
-            <span>{settings.unit}</span>
-          </div>
-          <p className="panel-note">
-            Marlin position is shown after the controller completes its move. There is no encoder
-            feedback; verify the physical probe and tubing remain clear.
-          </p>
-          <p className="help-text">{airspeedStatus(s, settings.sources.pitot)}</p>
-          <div className="detail-line">
-            <span>Current pressure</span>
-            <strong>
-              {s.measurements[settings.sources.pitot]?.rawSpecial ??
-                format(s.measurements[settings.sources.pitot]?.value)}{' '}
-              Pa
-            </strong>
-          </div>
-        </Panel>
-      </div>
-      <SensorPlots
-        key={settings.sources.pitot}
-        channels={CHANNELS.filter((c) => c.id === settings.sources.pitot)}
-        history={history}
-        snapshot={s}
-        initiallyAll
-        title="Raw Pitot pressure"
-        popupSettings
-        settingsHost={settingsHost}
-      />
-    </>
-  )
-}
+export { PitotPage } from './Pitot'
 export function ForceBalancePage({
   snapshot: s,
   history,

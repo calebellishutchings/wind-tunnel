@@ -2839,3 +2839,382 @@ td {
     font-size: 10px;
   }
 }
+
+/* Pitot-only controls, axes and the combined live measurement panel. */
+.console-workspace.pitot-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.pitot-workspace > .compact-page-heading {
+  flex: 0 0 auto;
+}
+.pitot-workspace .compact-page-heading > div {
+  flex-direction: row;
+  align-items: center;
+}
+.pitot-connection-button,
+.pitot-home-button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: 0 0 auto;
+}
+.pitot-connection-button.connected {
+  background: #e5f4ed;
+  border-color: #a8ccbb;
+  color: #16855c;
+}
+.pitot-spinner {
+  animation: pitot-spin 1s linear infinite;
+}
+@keyframes pitot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.pitot-page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(275px, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.pitot-controller-card,
+.pitot-measurement-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #b9c1cc;
+  border-radius: 7px;
+  background: #fff;
+  overflow: hidden;
+}
+.pitot-controller-card > header,
+.pitot-measurement-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  flex: 0 0 auto;
+  background: #d3d7de;
+  border-bottom: 1px solid #c4cbd5;
+}
+.pitot-controller-card h2,
+.pitot-measurement-card h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pitot-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #687486;
+}
+.pitot-live-status > i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #98a2af;
+}
+.pitot-live-status.homed {
+  color: #16855c;
+}
+.pitot-live-status.homed > i {
+  background: #16855c;
+}
+.pitot-live-status.fault {
+  color: #ac4439;
+}
+.pitot-live-status.fault > i {
+  background: #ac4439;
+}
+.pitot-state-note {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #a44039;
+  background: #fff1ef;
+  flex: 0 0 auto;
+}
+.pitot-position-region {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.pitot-position-layout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: 70px auto;
+  grid-template-rows: auto 54px;
+  gap: 8px;
+}
+.pitot-position-graph {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  max-width: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+.pitot-position-graph.locked {
+  cursor: default;
+}
+.pitot-position-graph text {
+  font:
+    11px 'Segoe UI',
+    Arial,
+    sans-serif;
+  fill: #647084;
+  user-select: none;
+}
+.pitot-grid-line {
+  stroke: #e0e5ec;
+  stroke-width: 1;
+}
+.pitot-axis-tick {
+  stroke: #9ba8ba;
+  stroke-width: 1;
+}
+.pitot-target-crosshair {
+  stroke: #009e88;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.pitot-target-crosshair > circle {
+  fill: #e4f6f0;
+}
+.pitot-axis-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pitot-axis-control label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #596576;
+  white-space: nowrap;
+}
+.pitot-axis-control label > span {
+  display: inline;
+  font-size: 9px;
+}
+.pitot-axis-control input {
+  padding: 5px 6px;
+  font-size: 13px;
+  text-align: center;
+  height: 30px;
+  width: 84px;
+  border-radius: 5px;
+}
+.pitot-axis-control button {
+  padding: 5px;
+  height: 30px;
+  font-size: 10px;
+  gap: 3px;
+  background: #f4f6f9;
+}
+.pitot-axis-y {
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: column;
+  justify-self: center;
+  align-self: center;
+  margin-bottom: 20px;
+}
+.pitot-axis-y input,
+.pitot-axis-y button {
+  width: 70px;
+}
+.pitot-axis-x {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  align-items: flex-end;
+  align-self: start;
+  transform: translateX(18px);
+}
+.pitot-axis-x button {
+  min-width: 45px;
+}
+.pitot-axis-x label > span {
+  display: none;
+}
+.pitot-move-footer {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  background: #e8ebef;
+  border-top: 1px solid #c4cbd5;
+}
+.pitot-move-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid #165a43;
+  border-radius: 6px;
+  color: #fff;
+}
+.pitot-move-button.stop-tunnel {
+  border-color: #9d2529;
+}
+.pitot-move-button:disabled {
+  opacity: 1;
+  color: #fff;
+  background: #c9c9c9;
+  border-color: #999;
+}
+.pitot-measurement-readouts {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  margin: 8px 0;
+  background: #f4f5f7;
+}
+.pitot-measurement-readouts > div:last-child {
+  text-align: right;
+}
+.pitot-measurement-readouts strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #596576;
+}
+.pitot-measurement-readouts [data-testid] {
+  margin-top: 7px;
+  color: #008e7e;
+  font-size: 25px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pitot-measurement-readouts > div:last-child [data-testid] {
+  color: #407fd5;
+}
+.pitot-measurement-readouts [data-testid] span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #647084;
+}
+.pitot-measurement-card > h3 {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid #e2e6ec;
+  font-size: 12px;
+  font-weight: 500;
+  color: #596576;
+}
+@media (max-width: 800px) {
+  .pitot-page-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr);
+    gap: 10px;
+  }
+  .pitot-controller-card > header {
+    padding: 10px;
+    gap: 5px;
+  }
+  .pitot-live-status {
+    font-size: 10px;
+  }
+  .pitot-measurement-readouts {
+    padding: 10px;
+  }
+  .pitot-measurement-readouts [data-testid] {
+    font-size: 22px;
+  }
+}
+@media (max-width: 620px) {
+  .pitot-page-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+  .pitot-workspace .compact-page-heading > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .pitot-position-layout {
+    gap: 5px 8px;
+  }
+  .pitot-axis-control input,
+  .pitot-axis-control button {
+    height: 26px;
+  }
+  .pitot-measurement-readouts {
+    padding: 8px 12px;
+    margin: 4px 0;
+  }
+  .pitot-measurement-readouts [data-testid] {
+    font-size: 20px;
+    margin-top: 3px;
+  }
+  .pitot-measurement-card > header {
+    min-height: 36px;
+    padding: 8px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pitot-spinner {
+    animation: none;
+  }
+}
+
+/* Target fields and their jog buttons form single compact axis controls. */
+.pitot-axis-control {
+  gap: 0;
+  border: 1px solid #bec6d2;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+.pitot-axis-control label {
+  gap: 0;
+  padding: 3px 0 0;
+}
+.pitot-axis-control input {
+  border: 0;
+  border-radius: 0;
+}
+.pitot-axis-control button {
+  border: 0;
+  border-radius: 0;
+}
+.pitot-axis-x button {
+  align-self: stretch;
+  height: auto;
+  min-width: 42px;
+}
+.pitot-axis-x button:first-child {
+  border-right: 1px solid #d2d9e2;
+}
+.pitot-axis-x button:last-child {
+  border-left: 1px solid #d2d9e2;
+}
+.pitot-axis-y button {
+  height: 26px;
+}
+.pitot-axis-y button:first-child {
+  border-bottom: 1px solid #d2d9e2;
+}
+.pitot-axis-y button:last-child {
+  border-top: 1px solid #d2d9e2;
+}
