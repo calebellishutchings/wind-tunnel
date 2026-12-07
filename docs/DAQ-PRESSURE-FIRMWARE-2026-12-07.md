@@ -22,10 +22,10 @@ The KP467 14-bit response places diagnosis in bit 15, pressure in bits 14–1 an
 
 ## Verification on the DAQ
 
-| Measurement | Before the corresponding fix | With the combined build |
-| --- | ---: | ---: |
-| Backpack exact-zero dropouts | 256 / 11,568 readings | **0 / 12,000 readings** |
-| Absolute pressure NaNs | 406 / 750 readings | **0 / 500 readings** |
+| Measurement                  | Before the corresponding fix | With the combined build |
+| ---------------------------- | ---------------------------: | ----------------------: |
+| Backpack exact-zero dropouts |        256 / 11,568 readings | **0 / 12,000 readings** |
+| Absolute pressure NaNs       |           406 / 750 readings |    **0 / 500 readings** |
 
 The combined build returned all 500 requested scans from each of the five binary banks and stopped on its own. All 24 backpack channels returned varying, finite values. The absolute-pressure readings ranged from 97.975 to 98.108 kPa, with a median of 98.042 kPa. The driver accepted 257 odd pressure codes. The bench test verified sample continuity. A comparison with a local station-pressure barometer is still needed to verify absolute accuracy.
 
