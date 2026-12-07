@@ -18,6 +18,7 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { Toast } from './components/Toast'
 import { Turbine } from './components/Turbine'
 import { LiveFan } from '../../domain/live-fan'
+import { isFanZeroConfirmed } from '../../domain/fan'
 import { isDaqPort, preferredDaqPath } from '../../shared/daq-device'
 import { AcquisitionPanel } from './views/AcquisitionPanel'
 import { CalibrationPage } from './views/Calibration'
@@ -447,7 +448,8 @@ export function App() {
                     pending ||
                     s.disconnecting ||
                     s.daq.state !== 'connected' ||
-                    s.acquisition !== 'running'
+                    s.acquisition !== 'running' ||
+                    !isFanZeroConfirmed(s.fan)
                   }
                   onClick={() =>
                     void run(
@@ -456,10 +458,10 @@ export function App() {
                           type: 'pressure-tare',
                           scope: page === 'Pressure array' ? 'array' : 'sources',
                         }),
-                      'Pressure tare applied from the previous 3 seconds.',
+                      'Pressure tare applied from the previous 3 steady seconds.',
                     )
                   }
-                  title="Subtract each channel’s average from the previous 3 seconds"
+                  title="Stop the tunnel, let airflow settle, then tare from 3 steady seconds of readings"
                 >
                   Tare
                 </button>

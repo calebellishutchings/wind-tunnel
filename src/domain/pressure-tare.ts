@@ -1,7 +1,11 @@
 import { channelLabel } from '../shared/model'
 
-type Sample = { at: number; value: number | null; calibrationVersion: number }
+type Sample = { at: number; deviceMs: number; value: number | null; calibrationVersion: number }
 export const PRESSURE_TARE_WINDOW_MS = 3000
+const MAX_SPAN_PA = 15
+const MAX_DRIFT_PA = 8
+const EDGE_WINDOW_MS = 1000
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 /** Baselines use actual acquired samples, never repeated UI snapshots or a single latest value. */
 export class PressureTare {
@@ -17,6 +21,7 @@ export class PressureTare {
       (sample.at < previous.at || sample.calibrationVersion !== previous.calibrationVersion)
     )
       rows = []
+    else if (previous?.deviceMs === sample.deviceMs) return
     rows.push(sample)
     const cutoff = sample.at - PRESSURE_TARE_WINDOW_MS
     let first = 0
@@ -49,10 +54,17 @@ export class PressureTare {
           `${channelLabel(id)}: need 3 seconds of continuous pressure acquisition before tare.`,
         )
       const values = rows.filter((s) => s.at >= cutoff && s.at <= now)
+      const last = values.at(-1)
       if (
-        values.length < 2 ||
-        now - values.at(-1)!.at > maxGapMs ||
-        rows.some((s, i) => i > 0 && s.at >= cutoff && s.at - rows[i - 1]!.at > maxGapMs)
+        values.length < 3 ||
+        !last ||
+        now - last.at > maxGapMs ||
+        values[0]!.at - cutoff > maxGapMs ||
+        last.deviceMs - rows[0]!.deviceMs < PRESSURE_TARE_WINDOW_MS - maxGapMs ||
+        rows.some(
+          (s, i) =>
+            i > 0 && s.at >= cutoff && s.at <= now && s.deviceMs - rows[i - 1]!.deviceMs > maxGapMs,
+        )
       )
         throw Error(
           `${channelLabel(id)}: pressure data is stale or interrupted. Acquire 3 continuous seconds, then retry tare.`,
@@ -61,7 +73,22 @@ export class PressureTare {
         throw Error(
           `${channelLabel(id)}: invalid pressure in the last 3 seconds. Tare was not applied.`,
         )
-      offsets[id] = values.reduce((sum, s) => sum + s.value!, 0) / values.length
+      const pressures = values.map((sample) => sample.value!)
+      const firstSecond = values.filter((sample) => sample.at < cutoff + EDGE_WINDOW_MS)
+      const lastSecond = values.filter((sample) => sample.at >= now - EDGE_WINDOW_MS)
+      if (!firstSecond.length || !lastSecond.length)
+        throw Error(
+          `${channelLabel(id)}: use a faster acquisition rate to establish a steady 3-second window.`,
+        )
+      const drift = Math.abs(
+        mean(lastSecond.map((sample) => sample.value!)) -
+          mean(firstSecond.map((sample) => sample.value!)),
+      )
+      if (Math.max(...pressures) - Math.min(...pressures) > MAX_SPAN_PA || drift > MAX_DRIFT_PA)
+        throw Error(
+          `${channelLabel(id)}: pressure is not steady. Let airflow settle and retry tare.`,
+        )
+      offsets[id] = mean(pressures)
       if (!Number.isFinite(offsets[id]))
         throw Error(`${channelLabel(id)}: pressure average is not finite. Tare was not applied.`)
     }

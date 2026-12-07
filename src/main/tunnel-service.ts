@@ -16,7 +16,7 @@ import type { CalibrationStore, SessionRecorder } from '../shared/storage'
 import { hexOf, previewText, viewOf } from '../infrastructure/bytes'
 import { SerialDaqTransport, type DaqTransport } from '../infrastructure/serial'
 import { FanOutput } from './fan-output'
-import { FanRequestSupersededError } from '../domain/fan'
+import { FanRequestSupersededError, isFanZeroConfirmed } from '../domain/fan'
 import { PitotService } from './pitot-service'
 import { pitotActionSchema } from '../shared/pitot'
 import { calibrationSchema } from '../shared/calibration'
@@ -183,14 +183,19 @@ export class TunnelService {
         continue
       }
       this.frameCount++
+      const collectPressure =
+        (packet.bank === 5 || packet.bank === 6) &&
+        this.acquisition === 'running' &&
+        isFanZeroConfirmed(this.fan.snapshot())
       for (const channel of CHANNELS.filter((c) => c.bank === packet.bank)) {
         const raw = packet.values[channel.index]!
         const calibration = this.calibration(channel.id)
         const baseValue = transform(raw, calibration)
         const differential = channel.unit === 'Pa'
-        if (differential && this.acquisition === 'running')
+        if (collectPressure)
           this.pressureTare.record(channel.id, {
             at: receivedAt,
+            deviceMs: elapsedMicros / 1000,
             value: baseValue,
             calibrationVersion: calibration.version,
           })
@@ -233,21 +238,27 @@ export class TunnelService {
     const action = actionSchema.parse(input)
     const requestedSource = this.sourceVersion
     let pressureBaseline: PressureBaseline | undefined
-    if (action.type === 'pressure-tare') {
-      if (this.daq.state !== 'connected' || this.acquisition !== 'running')
-        throw Error('Start pressure acquisition and collect 3 seconds before tare.')
-      const ids =
-        action.scope === 'array'
+    const ids =
+      action.type === 'pressure-tare'
+        ? action.scope === 'array'
           ? CHANNELS.filter((c) => c.bank === 6).map((c) => c.id)
           : ['press1', 'press2']
+        : action.type === 'tare' &&
+            CHANNELS.some((channel) => channel.id === action.channelId && channel.unit === 'Pa')
+          ? [action.channelId]
+          : null
+    if (ids) {
+      if (this.daq.state !== 'connected') throw Error('Connect a DAQ port from Hardware first')
+      if (this.acquisition !== 'running')
+        throw Error('Start pressure acquisition and collect 3 seconds before tare.')
+      if (!isFanZeroConfirmed(this.fan.snapshot()))
+        throw Error(
+          'Stop the tunnel and wait for the DAQ to acknowledge zero fan output before taring pressure.',
+        )
       const at = Date.now()
       pressureBaseline = {
         at,
-        offsets: this.pressureTare.average(
-          ids,
-          at,
-          Math.max(1000, Math.min(1500, this.periodMs * 1.5)),
-        ),
+        offsets: this.pressureTare.average(ids, at, Math.min(1500, this.periodMs * 1.5 + 75)),
         versions: Object.fromEntries(ids.map((id) => [id, this.calibration(id).version])),
         generation: this.pressureTare.generation,
       }
@@ -286,7 +297,7 @@ export class TunnelService {
           throw new Error('DAQ connection changed; apply the fan percentage again')
         if (action.type === 'fan-output' && action.percent > 0 && revision !== this.fanRevision)
           throw new Error('Fan request superseded by a newer request or stop')
-        if (action.type === 'pressure-tare' && requestedSource !== this.sourceVersion)
+        if (pressureBaseline && requestedSource !== this.sourceVersion)
           throw Error('DAQ connection changed. Collect 3 seconds and retry pressure tare.')
         await this.perform(action, pressureBaseline)
       })
@@ -321,7 +332,7 @@ export class TunnelService {
     switch (action.type) {
       case 'emergency-stop':
         try {
-          if (this.transport && this.daq.state === 'connected') await this.fan.setPercent(0)
+          if (this.transport && this.daq.state === 'connected') await this.setFanOutput(0)
           else
             this.diagnostic(
               'warning',
@@ -333,20 +344,18 @@ export class TunnelService {
         break
       case 'fan-output':
         try {
-          await this.fan.setPercent(action.percent)
+          await this.setFanOutput(action.percent)
         } catch (error) {
           if (error instanceof FanRequestSupersededError) throw error
           if (action.percent > 0 && this.transport && this.daq.state === 'connected') {
             this.emergencyStopped = true
             this.fanRevision++
-            await this.fan
-              .setPercent(0)
-              .catch((stopError) =>
-                this.diagnostic(
-                  'error',
-                  `DAC zero could not be verified: ${String(stopError)}. Use the physical VFD Stop.`,
-                ),
-              )
+            await this.setFanOutput(0).catch((stopError) =>
+              this.diagnostic(
+                'error',
+                `DAC zero could not be verified: ${String(stopError)}. Use the physical VFD Stop.`,
+              ),
+            )
           }
           throw error
         }
@@ -382,19 +391,26 @@ export class TunnelService {
         this.roomTemperatureC = action.celsius
         this.recorder.append({ type: 'temperature', celsius: action.celsius, at: Date.now() })
         break
-      case 'tare': {
-        const measurement = this.snapshot().measurements[action.channelId]
-        if (!measurement || measurement.quality !== 'good' || measurement.raw === null)
-          throw new Error('A fresh, valid measurement is required for tare')
-        const old = this.calibration(action.channelId)
-        await this.saveCalibration({
-          ...old,
-          offset: -measurement.raw * old.scale,
-          version: old.version + 1,
-        })
-        break
-      }
+      case 'tare':
       case 'pressure-tare': {
+        if (action.type === 'tare' && !pressureBaseline) {
+          if (action.channelId === 'abs_pressure')
+            throw Error('Absolute pressure uses a barometer reference and cannot be tared.')
+          const measurement = this.snapshot().measurements[action.channelId]
+          if (!measurement || measurement.quality !== 'good' || measurement.raw === null)
+            throw new Error('A fresh, valid measurement is required for tare')
+          const old = this.calibration(action.channelId)
+          await this.saveCalibration({
+            ...old,
+            offset: -measurement.raw * old.scale,
+            version: old.version + 1,
+          })
+          break
+        }
+        if (!isFanZeroConfirmed(this.fan.snapshot()))
+          throw Error(
+            'Fan output changed. Stop the tunnel and collect 3 steady seconds before taring pressure.',
+          )
         if (this.acquisition !== 'running')
           throw Error('Start pressure acquisition and collect 3 seconds before tare.')
         if (
@@ -428,7 +444,7 @@ export class TunnelService {
         })
         this.diagnostic(
           'info',
-          `${action.scope === 'array' ? 'All 24 backpack pressures' : 'pitot and central_ring'} tared from the previous 3 seconds. abs_pressure unchanged.`,
+          `${action.type === 'tare' ? channelLabel(action.channelId) : action.scope === 'array' ? 'All 24 backpack pressures' : 'pitot and central_ring'} tared from the previous 3 steady seconds.`,
         )
         break
       }
@@ -471,6 +487,10 @@ export class TunnelService {
         })
         break
     }
+  }
+  private setFanOutput(percent: number): Promise<void> {
+    this.pressureTare.clearHistory()
+    return this.fan.setPercent(percent)
   }
   private async saveCalibration(calibration: Calibration): Promise<void> {
     const next = { ...this.calibrations, [calibration.channelId]: calibration }
@@ -571,7 +591,7 @@ export class TunnelService {
     let failure: unknown
     if (this.transport && this.daq.state === 'connected' && !this.emergencyStopped) {
       try {
-        await this.fan.setPercent(0)
+        await this.setFanOutput(0)
         await this.transmit(new Uint8Array([0]))
       } catch (error) {
         failure = error
@@ -579,7 +599,7 @@ export class TunnelService {
     }
     if (this.transport && this.daq.state === 'connected' && this.emergencyStopped) {
       try {
-        await this.fan.setPercent(0)
+        await this.setFanOutput(0)
       } catch (error) {
         failure = error
       }
@@ -628,7 +648,7 @@ export class TunnelService {
       // Begin every connection at acknowledged zero; never restore a previous percentage.
       let zeroVerified = false
       try {
-        await this.fan.setPercent(0)
+        await this.setFanOutput(0)
         zeroVerified = true
       } catch (error) {
         // A missing DAC acknowledgment is a fan fault, not proof of lost USB or VFD state.

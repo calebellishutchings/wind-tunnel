@@ -7,6 +7,7 @@ import {
   type Action,
   type Snapshot,
 } from '../../../shared/model'
+import { isFanZeroConfirmed } from '../../../domain/fan'
 import { fitCalibration } from '../../../domain/measurements'
 import { Panel, QualityBadge, format } from '../components/ui'
 
@@ -28,6 +29,8 @@ export function CalibrationPage({
     CHANNELS.find((c) => c.id === initialChannel)?.unit === 'Pa' ? 'Pa' : 'N',
   )
   const [pointsText, setPointsText] = useState('')
+  const pressure = CHANNELS.find((channel) => channel.id === channelId)?.unit === 'Pa'
+  const absolute = channelId === 'abs_pressure'
   const measurement = snapshot.measurements[channelId]
   const calibration = snapshot.calibrations[channelId]
   const files = async (operation: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -159,14 +162,20 @@ export function CalibrationPage({
               <QualityBadge quality={measurement?.quality ?? 'missing'} />
             </div>
             <div className="button-pair">
-              <button
-                disabled={
-                  pending || snapshot.daq.state !== 'connected' || measurement?.quality !== 'good'
-                }
-                onClick={() => act({ type: 'tare', channelId })}
-              >
-                Tare current reading
-              </button>
+              {!absolute && (
+                <button
+                  disabled={
+                    pending ||
+                    snapshot.daq.state !== 'connected' ||
+                    measurement?.quality !== 'good' ||
+                    (pressure &&
+                      (snapshot.acquisition !== 'running' || !isFanZeroConfirmed(snapshot.fan)))
+                  }
+                  onClick={() => act({ type: 'tare', channelId })}
+                >
+                  {pressure ? 'Tare pressure channel' : 'Tare current reading'}
+                </button>
+              )}
               <button
                 disabled={pending || snapshot.daq.state !== 'connected'}
                 onClick={() => act({ type: 'reset-calibration', channelId })}
@@ -175,7 +184,11 @@ export function CalibrationPage({
               </button>
             </div>
             <p className="help-text">
-              Tare uses one fresh reading. It never runs automatically at startup.
+              {absolute
+                ? 'Use a station-pressure barometer to check absolute pressure.'
+                : pressure
+                  ? 'Stop the tunnel and let airflow settle. Pressure tare uses the preceding 3 steady seconds.'
+                  : 'Tare uses one fresh reading. It never runs automatically at startup.'}
             </p>
           </Panel>
           <div className="info-card">
