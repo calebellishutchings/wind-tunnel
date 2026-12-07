@@ -81,6 +81,7 @@ export class PitotService {
       if (this.motionPossible) await this.stop().catch(() => {})
       this.state.homed = false
       this.state.position = null
+      this.state.motion = null
       this.state.status = 'fault'
       if (!(error instanceof Error && error.message === 'Pitot stopped' && this.state.error))
         this.state.error = String(error)
@@ -179,6 +180,7 @@ export class PitotService {
   private async home(): Promise<void> {
     this.state.homed = false
     this.state.position = null
+    this.state.motion = null
     this.state.error = null
     this.state.status = 'homing'
     await this.configure()
@@ -207,8 +209,15 @@ export class PitotService {
     await this.command('G90')
     for (const move of moves) {
       await this.command(`G1 X${move.x.toFixed(2)} Y${move.y.toFixed(2)} F${move.feedMmMin}`)
+      this.state.motion = {
+        from: { ...this.state.position! },
+        to: { x: move.x, y: move.y },
+        startedAt: Date.now(),
+        feedMmMin: move.feedMmMin,
+      }
       await this.command('M400', move.timeoutMs)
       await this.readPosition(move.x, move.y)
+      this.state.motion = null
     }
     this.motionPossible = false
     this.state.status = 'ready'
@@ -318,6 +327,7 @@ export class PitotService {
     this.state.status = 'fault'
     this.state.homed = false
     this.state.position = null
+    this.state.motion = null
     this.state.error = error.message
     if (this.pending) {
       clearTimeout(this.pending.timer)
@@ -330,6 +340,7 @@ export class PitotService {
     ++this.generation
     this.state.homed = false
     this.state.position = null
+    this.state.motion = null
     if (this.pending) {
       clearTimeout(this.pending.timer)
       this.pending.reject(Error('Pitot stopped'))
@@ -351,6 +362,7 @@ export class PitotService {
     this.verified = false
     this.state.homed = false
     this.state.position = null
+    this.state.motion = null
     if (this.pending) {
       clearTimeout(this.pending.timer)
       this.pending.reject(Error('Pitot disconnected'))

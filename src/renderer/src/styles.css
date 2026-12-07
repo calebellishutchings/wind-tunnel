@@ -2893,7 +2893,7 @@ td {
 }
 .pitot-controller-card {
   /* Fit the square plot and axis controls to the available card height. */
-  width: min(calc(100cqh - 42px), calc(100cqw - 287px));
+  width: min(max(430px, calc(100cqh - 136px)), calc(100cqw - 287px));
 }
 .pitot-controller-card,
 .pitot-measurement-card {
@@ -2960,24 +2960,14 @@ td {
   flex: 0 0 auto;
 }
 .pitot-position-region {
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
-.pitot-position-layout {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  grid-template-columns: 84px auto;
-  grid-template-rows: auto 38px;
-  gap: 8px;
-}
 .pitot-position-graph {
-  grid-column: 2;
-  grid-row: 1;
   display: block;
   max-width: none;
   touch-action: none;
@@ -3002,13 +2992,44 @@ td {
   stroke: #9ba8ba;
   stroke-width: 1;
 }
-.pitot-target-crosshair {
-  stroke: #009e88;
+.pitot-target-crosshair,
+.pitot-current-crosshair {
   stroke-width: 2;
-  pointer-events: none;
+}
+.pitot-current-crosshair {
+  stroke: #009e88;
+}
+.pitot-current-crosshair > circle {
+  fill: #e4f6f0;
+}
+.pitot-target-crosshair {
+  stroke: #f58b16;
 }
 .pitot-target-crosshair > circle {
-  fill: #e4f6f0;
+  fill: #fff7e8;
+}
+.pitot-direction {
+  fill: none;
+  stroke: #f58b16;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.pitot-direction-line {
+  stroke-dasharray: 6 6;
+}
+.pitot-target-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pitot-target-caption {
+  font-size: 13px;
+  font-weight: 600;
+  color: #343b44;
 }
 .pitot-axis-control {
   display: flex;
@@ -3018,6 +3039,21 @@ td {
   border-radius: 6px;
   background: #fff;
   overflow: hidden;
+  height: 38px;
+  min-width: 0;
+}
+.pitot-axis-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 24px;
+  flex: 0 0 24px;
+  border-right: 1px solid #c4cbd5;
+  background: #e5e8ed;
+  font-size: 13px;
+  font-weight: 600;
+  color: #343b44;
 }
 .pitot-axis-control .pitot-target-field {
   display: flex;
@@ -3025,7 +3061,8 @@ td {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 92px;
+  flex: 1;
+  min-width: 0;
   height: 36px;
   padding: 0 6px;
   margin: 0;
@@ -3069,43 +3106,14 @@ td {
   line-height: 1;
   gap: 4px;
   background: #f4f6f9;
+  height: 36px;
+  width: 30px;
+  flex: 0 0 30px;
 }
-.pitot-axis-y {
-  grid-column: 1;
-  grid-row: 1;
-  flex-direction: column;
-  justify-self: center;
-  align-self: center;
-  margin-bottom: 20px;
-}
-.pitot-axis-y .pitot-target-field,
-.pitot-axis-y button {
-  width: 84px;
-}
-.pitot-axis-y button {
-  height: 28px;
-}
-.pitot-axis-y button:first-child {
-  border-bottom: 1px solid #d2d9e2;
-}
-.pitot-axis-y button:last-child {
-  border-top: 1px solid #d2d9e2;
-}
-.pitot-axis-x {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: center;
-  align-items: stretch;
-  align-self: start;
-  transform: translateX(18px);
-}
-.pitot-axis-x button {
-  min-width: 42px;
-}
-.pitot-axis-x button:first-child {
+.pitot-axis-control button:first-child {
   border-right: 1px solid #d2d9e2;
 }
-.pitot-axis-x button:last-child {
+.pitot-axis-control button:last-child {
   border-left: 1px solid #d2d9e2;
 }
 .pitot-move-footer {
@@ -3182,7 +3190,13 @@ td {
     gap: 10px;
   }
   .pitot-controller-card {
-    width: min(calc(100cqh - 42px), calc(100cqw - 250px));
+    width: min(max(430px, calc(100cqh - 136px)), calc(100cqw - 250px));
+  }
+  .pitot-target-caption {
+    display: none;
+  }
+  .pitot-target-strip {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .pitot-controller-card > header {
     padding: 10px;
@@ -3209,9 +3223,6 @@ td {
   .pitot-workspace .compact-page-heading > div {
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-  .pitot-position-layout {
-    gap: 5px 8px;
   }
   .pitot-axis-control input,
   .pitot-axis-control button {

@@ -1,6 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { planPitotMove } from '../src/domain/pitot-motion'
-import { PITOT_LIMITS_MM, pitotActionSchema } from '../src/shared/pitot'
+import { planPitotMove, pitotDisplayPosition } from '../src/domain/pitot-motion'
+import {
+  PITOT_LIMITS_MM,
+  pitotActionSchema,
+  initialPitot,
+  type PitotState,
+} from '../src/shared/pitot'
+
+describe('Pitot display-only motion estimate', () => {
+  const moving: PitotState = {
+    ...initialPitot(),
+    status: 'moving',
+    homed: true,
+    position: { x: 100, y: 100 },
+    motion: { from: { x: 100, y: 100 }, to: { x: 70, y: 60 }, startedAt: 1000, feedMmMin: 300 },
+  }
+  it('follows elapsed time and the segment feed without changing the confirmed position', () => {
+    expect(pitotDisplayPosition(moving, 0)).toEqual({ x: 100, y: 100 })
+    expect(pitotDisplayPosition(moving, 6000)).toEqual({ x: 85, y: 80 })
+    const overdue = pitotDisplayPosition(moving, 60000)!
+    expect(overdue.x).toBeGreaterThan(70)
+    expect(overdue.y).toBeGreaterThan(60)
+    expect(moving.position).toEqual({ x: 100, y: 100 })
+  })
+  it('uses confirmed endpoints at rest and clears the display after loss of position trust', () => {
+    expect(
+      pitotDisplayPosition(
+        { ...moving, status: 'ready', position: { x: 70, y: 60 }, motion: null },
+        6000,
+      ),
+    ).toEqual({ x: 70, y: 60 })
+    for (const status of ['fault', 'disconnected', 'homing'] as const) {
+      expect(
+        pitotDisplayPosition(
+          { ...moving, status, homed: false, position: null, motion: null },
+          6000,
+        ),
+      ).toBeNull()
+    }
+  })
+})
 
 describe('full Pitot travel', () => {
   it('accepts both full 360 mm axes without swapping, rejecting values just outside either end', () => {

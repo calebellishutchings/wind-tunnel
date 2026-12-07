@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowDown,
@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import type { Snapshot } from '../../../shared/model'
 import type { OperatorSettings, PitotTarget } from '../../../shared/operator'
-import { PITOT_LIMITS_MM, type PitotAction } from '../../../shared/pitot'
+import { PITOT_LIMITS_MM, type PitotAction, type PitotState } from '../../../shared/pitot'
+import { pitotDisplayPosition } from '../../../domain/pitot-motion'
 import { airspeedStatus, snapshotAirspeed, speedIn } from '../../../domain/measurements'
 import { Panel, format } from '../components/ui'
 import type { TrendPoint } from '../TrendChart'
@@ -97,6 +98,9 @@ export function PitotPage({
     pitotPending || moving || p.status === 'connecting' || s.disconnecting || s.emergencyStopped
   const result = snapshotAirspeed(s, settings.sources.pitot)
   const pressure = s.measurements[settings.sources.pitot]
+  const newTarget =
+    !!p.position &&
+    Math.hypot(settings.target.x - p.position.x, settings.target.y - p.position.y) >= 0.005
   const status =
     p.status === 'ready' && p.homed
       ? 'Connected · homed'
@@ -144,21 +148,31 @@ export function PitotPage({
             </p>
           )}
           <PitotPosition
+            state={p}
             target={settings.target}
             onChange={(target) => onSettings({ ...settings, target })}
             disabled={locked}
           />
           <div className="pitot-move-footer">
+            <PitotTargets
+              target={settings.target}
+              onChange={(target) => onSettings({ ...settings, target })}
+              disabled={locked}
+            />
             <button
               className={`pitot-move-button ${moving ? 'stop-tunnel' : 'start-tunnel'}`}
-              disabled={moving ? s.disconnecting : locked || p.status !== 'ready' || !p.homed}
+              disabled={
+                moving ? s.disconnecting : locked || p.status !== 'ready' || !p.homed || !newTarget
+              }
               onClick={() =>
                 void pitotAct(moving ? { type: 'stop' } : { type: 'move', ...settings.target })
               }
               title={
                 moving
                   ? 'Halt Pitot motion. Controller recovery and homing are required after a stop.'
-                  : 'Move the Pitot to the selected X/Y target'
+                  : !newTarget && p.homed
+                    ? 'Select a new target on the plot or enter X/Y coordinates'
+                    : 'Move the Pitot to the selected X/Y target'
               }
             >
               {moving ? <Square size={17} /> : <CirclePlay size={17} />}
@@ -207,16 +221,25 @@ export function PitotPage({
 }
 
 function PitotPosition({
+  state,
   target,
   onChange,
   disabled,
 }: {
+  state: PitotState
   target: PitotTarget
   onChange: (target: PitotTarget) => void
   disabled: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 500, height: 400 })
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (state.status !== 'moving' || !state.motion) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 50)
+    return () => clearInterval(timer)
+  }, [state.status, state.motion?.startedAt])
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height })
@@ -224,12 +247,11 @@ function PitotPosition({
     observer.observe(host.current!)
     return () => observer.disconnect()
   }, [])
-  const side = Math.max(25, Math.min(size.width - 84 - 8 - 60 - 16, size.height - 44 - 8 - 38 - 16))
+  const side = Math.max(25, Math.min(size.width - 60 - 16, size.height - 44 - 16))
   const width = side + 60,
     height = side + 44
   const limit = (axis: 'x' | 'y', n: number) =>
     Math.round(Math.max(0, Math.min(PITOT_LIMITS_MM[axis], Number.isFinite(n) ? n : 0)) * 100) / 100
-  const change = (axis: 'x' | 'y', n: number) => onChange({ ...target, [axis]: limit(axis, n) })
   const select = (e: React.PointerEvent<SVGSVGElement>) => {
     if (disabled) return
     const box = e.currentTarget.getBoundingClientRect()
@@ -242,6 +264,139 @@ function PitotPosition({
   }
   const x = 48 + (limit('x', target.x) / PITOT_LIMITS_MM.x) * side
   const y = 12 + side - (limit('y', target.y) / PITOT_LIMITS_MM.y) * side
+  const current = pitotDisplayPosition(state, now)
+  const currentPlot = current && {
+    x: 48 + (current.x / PITOT_LIMITS_MM.x) * side,
+    y: 12 + side - (current.y / PITOT_LIMITS_MM.y) * side,
+  }
+  const showTarget = !current || Math.hypot(current.x - target.x, current.y - target.y) >= 0.005
+  const pathLength = currentPlot ? Math.hypot(x - currentPlot.x, y - currentPlot.y) : 0
+  const angle = currentPlot ? (Math.atan2(y - currentPlot.y, x - currentPlot.x) * 180) / Math.PI : 0
+  const chevrons = Math.max(0, Math.floor((pathLength - 20) / 42))
+  return (
+    <div ref={host} className="pitot-position-region">
+      <svg
+        className={`pitot-position-graph ${disabled ? 'locked' : ''}`}
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label="Pitot requested position preview"
+        onPointerDown={(e) => {
+          if (disabled) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          select(e)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) select(e)
+        }}
+        onPointerUp={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            e.currentTarget.releasePointerCapture(e.pointerId)
+        }}
+      >
+        <defs>
+          <clipPath id="pitot-position-bounds">
+            <rect x="48" y="12" width={side} height={side} />
+          </clipPath>
+        </defs>
+        <rect x="48" y="12" width={side} height={side} fill="#f9fafc" />
+        {Array.from({ length: 7 }, (_, i) => {
+          const px = 48 + (i * side) / 6,
+            py = 12 + side - (i * side) / 6
+          return (
+            <g key={i}>
+              <line x1={px} x2={px} y1="12" y2={12 + side} className="pitot-grid-line" />
+              <line x1="48" x2={48 + side} y1={py} y2={py} className="pitot-grid-line" />
+              <line x1={px} x2={px} y1={12 + side} y2={17 + side} className="pitot-axis-tick" />
+              <line x1="43" x2="48" y1={py} y2={py} className="pitot-axis-tick" />
+              <text x={px} y={28 + side} textAnchor="middle">
+                {(i * PITOT_LIMITS_MM.x) / 6}
+              </text>
+              <text x="39" y={py + 3} textAnchor="end">
+                {(i * PITOT_LIMITS_MM.y) / 6}
+              </text>
+            </g>
+          )
+        })}
+        <path d={`M48 12 V${12 + side} H${48 + side}`} className="pitot-axis-tick" fill="none" />
+        <text x={48 + side / 2} y={height - 2} textAnchor="middle">
+          X (mm)
+        </text>
+        <text
+          x="9"
+          y={12 + side / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 9 ${12 + side / 2})`}
+        >
+          Y (mm)
+        </text>
+        <g clipPath="url(#pitot-position-bounds)">
+          {currentPlot && showTarget && pathLength > 2 && (
+            <g className="pitot-direction" data-testid="pitot-motion-path">
+              <path
+                d={`M${currentPlot.x} ${currentPlot.y} L${x} ${y}`}
+                className="pitot-direction-line"
+              />
+              {Array.from({ length: chevrons }, (_, i) => {
+                const fraction = (i + 1) / (chevrons + 1)
+                return (
+                  <path
+                    key={i}
+                    d="M-4 -4 L0 0 L-4 4"
+                    transform={`translate(${currentPlot.x + (x - currentPlot.x) * fraction} ${currentPlot.y + (y - currentPlot.y) * fraction}) rotate(${angle})`}
+                  />
+                )
+              })}
+            </g>
+          )}
+          {showTarget && (
+            <g
+              className="pitot-target-crosshair"
+              data-testid="pitot-crosshair"
+              transform={`translate(${x} ${y})`}
+            >
+              <title>{`Target: X ${target.x.toFixed(2)} mm · Y ${target.y.toFixed(2)} mm`}</title>
+              <circle r="6" />
+              <path d="M-10 0 H10 M0 -10 V10" fill="none" />
+            </g>
+          )}
+          {currentPlot && current && (
+            <g
+              className="pitot-current-crosshair"
+              data-testid="pitot-current-position"
+              data-x={current.x.toFixed(2)}
+              data-y={current.y.toFixed(2)}
+              transform={`translate(${currentPlot.x} ${currentPlot.y})`}
+            >
+              <title>{`${state.status === 'moving' && state.motion ? 'Estimated live' : 'Marlin-reported'} position: X ${current.x.toFixed(2)} mm · Y ${current.y.toFixed(2)} mm. Open-loop; no encoder feedback.`}</title>
+              <circle r="6" />
+              <path d="M-10 0 H10 M0 -10 V10" fill="none" />
+            </g>
+          )}
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+function PitotTargets({
+  target,
+  onChange,
+  disabled,
+}: {
+  target: PitotTarget
+  onChange: (target: PitotTarget) => void
+  disabled: boolean
+}) {
+  const change = (axis: 'x' | 'y', n: number) =>
+    onChange({
+      ...target,
+      [axis]:
+        Math.round(Math.max(0, Math.min(PITOT_LIMITS_MM[axis], Number.isFinite(n) ? n : 0)) * 100) /
+        100,
+    })
   const stepButton = (axis: 'x' | 'y', increase: boolean) => {
     const Icon = axis === 'x' ? (increase ? ArrowRight : ArrowLeft) : increase ? ArrowUp : ArrowDown
     return (
@@ -251,113 +406,39 @@ function PitotPosition({
         title={`${increase ? 'Increase' : 'Decrease'} ${axis.toUpperCase()} target by 0.5 mm`}
         onClick={() => change(axis, target[axis] + (increase ? 0.5 : -0.5))}
       >
-        <Icon size={14} />
-        <span>
-          {increase ? '+' : '−'}
-          {axis.toUpperCase()}
-        </span>
+        <Icon size={16} />
       </button>
     )
   }
-  const input = (axis: 'x' | 'y') => (
-    <label className="pitot-target-field" title={`${axis.toUpperCase()} target in millimeters`}>
-      <input
-        aria-label={`Pitot ${axis.toUpperCase()} target`}
-        type="number"
-        min="0"
-        max={PITOT_LIMITS_MM[axis]}
-        step="0.5"
-        value={target[axis]}
-        style={{ width: `${Math.max(1, String(target[axis]).length)}ch` }}
-        disabled={disabled}
-        onChange={(e) => change(axis, e.target.valueAsNumber)}
-      />
-      <span aria-hidden="true">mm</span>
-    </label>
-  )
   return (
-    <div ref={host} className="pitot-position-region">
-      <div className="pitot-position-layout" style={{ width: width + 92 }}>
-        <div className="pitot-axis-control pitot-axis-y">
-          {stepButton('y', true)}
-          {input('y')}
-          {stepButton('y', false)}
-        </div>
-        <svg
-          className={`pitot-position-graph ${disabled ? 'locked' : ''}`}
-          width={width}
-          height={height}
-          viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="xMidYMid meet"
-          role="img"
-          aria-label="Pitot requested position preview"
-          onPointerDown={(e) => {
-            if (disabled) return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            select(e)
-          }}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) select(e)
-          }}
-          onPointerUp={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId))
-              e.currentTarget.releasePointerCapture(e.pointerId)
-          }}
-        >
-          <defs>
-            <clipPath id="pitot-position-bounds">
-              <rect x="48" y="12" width={side} height={side} />
-            </clipPath>
-          </defs>
-          <rect x="48" y="12" width={side} height={side} fill="#f9fafc" />
-          {Array.from({ length: 7 }, (_, i) => {
-            const px = 48 + (i * side) / 6,
-              py = 12 + side - (i * side) / 6
-            return (
-              <g key={i}>
-                <line x1={px} x2={px} y1="12" y2={12 + side} className="pitot-grid-line" />
-                <line x1="48" x2={48 + side} y1={py} y2={py} className="pitot-grid-line" />
-                <line x1={px} x2={px} y1={12 + side} y2={17 + side} className="pitot-axis-tick" />
-                <line x1="43" x2="48" y1={py} y2={py} className="pitot-axis-tick" />
-                <text x={px} y={28 + side} textAnchor="middle">
-                  {(i * PITOT_LIMITS_MM.x) / 6}
-                </text>
-                <text x="39" y={py + 3} textAnchor="end">
-                  {(i * PITOT_LIMITS_MM.y) / 6}
-                </text>
-              </g>
-            )
-          })}
-          <path d={`M48 12 V${12 + side} H${48 + side}`} className="pitot-axis-tick" fill="none" />
-          <text x={48 + side / 2} y={height - 2} textAnchor="middle">
-            X (mm)
-          </text>
-          <text
-            x="9"
-            y={12 + side / 2}
-            textAnchor="middle"
-            transform={`rotate(-90 9 ${12 + side / 2})`}
+    <div className="pitot-target-strip" role="group" aria-label="Pitot target coordinates">
+      <span className="pitot-target-caption">Target</span>
+      {(['x', 'y'] as const).map((axis) => (
+        <div className={`pitot-axis-control pitot-axis-${axis}`} key={axis}>
+          {stepButton(axis, false)}
+          <span className="pitot-axis-label" aria-hidden="true">
+            {axis.toUpperCase()}
+          </span>
+          <label
+            className="pitot-target-field"
+            title={`${axis.toUpperCase()} target in millimeters`}
           >
-            Y (mm)
-          </text>
-          <g clipPath="url(#pitot-position-bounds)">
-            {' '}
-            <g
-              className="pitot-target-crosshair"
-              data-testid="pitot-crosshair"
-              transform={`translate(${x} ${y})`}
-            >
-              <circle r="5" />
-              <path d="M-10 0 H10 M0 -10 V10" fill="none" />
-            </g>
-          </g>
-        </svg>
-        <div className="pitot-axis-control pitot-axis-x">
-          {stepButton('x', false)}
-          {input('x')}
-          {stepButton('x', true)}
+            <input
+              aria-label={`Pitot ${axis.toUpperCase()} target`}
+              type="number"
+              min="0"
+              max={PITOT_LIMITS_MM[axis]}
+              step="0.5"
+              value={target[axis]}
+              style={{ width: `${Math.max(1, String(target[axis]).length)}ch` }}
+              disabled={disabled}
+              onChange={(e) => change(axis, e.target.valueAsNumber)}
+            />
+            <span aria-hidden="true">mm</span>
+          </label>
+          {stepButton(axis, true)}
         </div>
-      </div>
+      ))}
     </div>
   )
 }

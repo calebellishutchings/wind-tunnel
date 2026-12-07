@@ -10,6 +10,12 @@ export interface PitotState {
   path: string | null
   homed: boolean
   position: { x: number; y: number } | null
+  motion: {
+    from: { x: number; y: number }
+    to: { x: number; y: number }
+    startedAt: number
+    feedMmMin: number
+  } | null
   error: string | null
   transcript: { at: number; direction: 'rx' | 'tx'; text: string }[]
 }
@@ -18,6 +24,7 @@ export const initialPitot = (): PitotState => ({
   path: null,
   homed: false,
   position: null,
+  motion: null,
   error: null,
   transcript: [],
 })

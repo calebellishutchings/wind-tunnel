@@ -19,7 +19,7 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
   const duplicate = page.evaluate(() => window.tunnel.pitotAct({ type: 'connect' }))
   await page.getByRole('button', { name: 'Pitot', exact: true }).click()
   expect((await duplicate).ok).toBe(true)
-  await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()
   await expect(
     page.getByRole('button', { name: 'Connect and home Pitot', exact: true }),
   ).toHaveCount(0)
@@ -29,7 +29,7 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
   for (let i = 0; i < 3; i++) {
     await page.getByRole('button', { name: 'Home', exact: true }).click()
     await page.getByRole('button', { name: 'Pitot', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()
   }
   expect(
     await page.evaluate(() => window.fixture.writes.filter((w) => w.command === 'G28 X').length),
@@ -46,7 +46,14 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
   })
   await expect(page.getByLabel('Pitot X target', { exact: true })).toHaveValue('270')
   await expect(page.getByLabel('Pitot Y target', { exact: true })).toHaveValue('270')
-  await expect(page.getByTestId('pitot-crosshair')).toHaveCSS('stroke', 'rgb(0, 158, 136)')
+  await expect(page.getByTestId('pitot-crosshair')).toHaveCSS('stroke', 'rgb(245, 139, 22)')
+  await expect(page.getByTestId('pitot-current-position')).toHaveCSS('stroke', 'rgb(0, 158, 136)')
+  await expect(page.getByTestId('pitot-current-position')).toHaveAttribute('data-x', '0.00')
+  await expect(page.getByTestId('pitot-motion-path').locator('.pitot-direction-line')).toHaveCSS(
+    'stroke-dasharray',
+    '6px, 6px',
+  )
+  expect(await page.getByTestId('pitot-motion-path').locator('path').count()).toBeGreaterThan(1)
   await expect(graph.getByText('X (mm)', { exact: true })).toBeVisible()
   await expect(graph.getByText('Y (mm)', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Increase Pitot X target', exact: true }).click()
@@ -90,7 +97,10 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
             document.querySelector('.pitot-workspace')!.scrollHeight <=
               document.querySelector('.pitot-workspace')!.clientHeight &&
             x.top >= svg.bottom &&
-            y.right <= svg.left &&
+            y.top >= svg.bottom &&
+            Math.abs(x.top - y.top) < 1 &&
+            x.right < y.left &&
+            left.width - svg.width < 110 &&
             move.top > x.bottom &&
             Math.abs(move.width - (left.width - 26)) < 2 &&
             Math.abs(matrix.a - matrix.d) < 0.0001
@@ -104,6 +114,12 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
     'background-color',
     'rgb(28, 136, 94)',
   )
+  await page.getByRole('button', { name: 'Move Pitot', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()
+  await expect(page.getByTestId('pitot-current-position')).toHaveAttribute('data-x', '270.50')
+  await expect(page.getByTestId('pitot-crosshair')).toHaveCount(0)
+  await page.getByLabel('Pitot X target', { exact: true }).fill('94.5')
+  await page.getByLabel('Pitot Y target', { exact: true }).fill('82.6')
   await page.evaluate(() => {
     window.fixture.hold = 'M400'
   })
@@ -113,6 +129,24 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
   await expect(stop).toBeEnabled()
   await expect(stop).toHaveCSS('background-color', 'rgb(223, 41, 45)')
   await expect(page.getByLabel('Pitot X target', { exact: true })).toBeDisabled()
+  await expect
+    .poll(async () =>
+      Number(await page.getByTestId('pitot-current-position').getAttribute('data-x')),
+    )
+    .toBeLessThan(270)
+  expect(
+    Number(await page.getByTestId('pitot-current-position').getAttribute('data-x')),
+  ).toBeGreaterThan(94.5)
+  await expect(page.getByTestId('pitot-current-position').locator('title')).toContainText(
+    'Estimated live',
+  )
+  expect((await page.evaluate(() => window.tunnel.snapshot())).pitot.position).toEqual({
+    x: 270.5,
+    y: 270.5,
+  })
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.getByRole('button', { name: 'Pitot', exact: true }).click()
+  await expect(stop).toBeEnabled()
   await page.screenshot({ path: 'test-results/pitot-moving.png' })
   await stop.click()
   await expect
@@ -123,5 +157,6 @@ test('startup homing is shared across visits; graph targets, axis controls, tran
   expect((await page.evaluate(() => window.tunnel.snapshot())).pitot.homed).toBe(false)
   await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()
   await expect(page.locator('.pitot-state-note')).toContainText('Power-cycle')
+  await expect(page.getByTestId('pitot-current-position')).toHaveCount(0)
   await page.getByRole('button', { name: 'Disconnect Pitot', exact: true }).click()
 })

@@ -243,12 +243,22 @@ describe('Pitot motion ownership', () => {
     const rejected = expect(moving).rejects.toThrow('stopped')
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(service.snapshot().status).toBe('moving')
+    expect(service.snapshot().motion).toMatchObject({
+      from: { x: 0, y: 0 },
+      to: { x: 5, y: 5 },
+      feedMmMin: 300,
+    })
     await expect(service.act({ type: 'home' })).rejects.toThrow('busy')
     await service.act({ type: 'stop' })
     await rejected
     expect(fixture.writes.at(-1)).toBe('M112')
     expect(fixture.writes.filter((c) => c.startsWith('G1 '))).toEqual(['G1 X5.00 Y5.00 F300'])
-    expect(service.snapshot()).toMatchObject({ status: 'fault', homed: false, position: null })
+    expect(service.snapshot()).toMatchObject({
+      status: 'fault',
+      homed: false,
+      position: null,
+      motion: null,
+    })
   })
   it('does not send a Y home after emergency stop interrupts X homing', async () => {
     const fixture = setup()

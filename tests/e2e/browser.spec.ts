@@ -97,9 +97,8 @@ test('Pitot permission, homing, full travel, persistent homing, and disconnect d
 }) => {
   await page.getByRole('button', { name: 'Pitot', exact: true }).click()
   await page.getByRole('button', { name: 'Connect and home Pitot', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeEnabled({
-    timeout: 10000,
-  })
+  await expect(page.getByText('Connected · homed', { exact: true })).toBeVisible({ timeout: 10000 })
+  await expect(page.getByRole('button', { name: 'Move Pitot', exact: true })).toBeDisabled()
   await page.getByLabel('Pitot X target', { exact: true }).fill('360')
   await page.getByLabel('Pitot Y target', { exact: true }).fill('360')
   await page.getByRole('button', { name: 'Move Pitot', exact: true }).click()

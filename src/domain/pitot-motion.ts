@@ -1,4 +1,4 @@
-import { PITOT_FEED_MM_MIN } from '../shared/pitot'
+import { PITOT_FEED_MM_MIN, type PitotState } from '../shared/pitot'
 
 export interface PitotPoint {
   x: number
@@ -10,6 +10,22 @@ export interface PitotMove extends PitotPoint {
 }
 export const PITOT_END_ZONE_MM = 5
 export const PITOT_END_FEED_MM_MIN = 300
+
+/** Display-only estimate. Completed position and motion authorization always use M400/M114. */
+export function pitotDisplayPosition(state: PitotState, now: number): PitotPoint | null {
+  if (!state.homed || !state.position) return null
+  const motion = state.status === 'moving' ? state.motion : null
+  if (!motion) return state.position
+  const distance = Math.hypot(motion.to.x - motion.from.x, motion.to.y - motion.from.y)
+  if (!distance) return state.position
+  const durationMs = (distance / motion.feedMmMin) * 60000
+  // Keep the marker just short of completion until the controller confirms the segment.
+  const progress = Math.max(0, Math.min(0.995, (now - motion.startedAt) / durationMs))
+  return {
+    x: motion.from.x + (motion.to.x - motion.from.x) * progress,
+    y: motion.from.y + (motion.to.y - motion.from.y) * progress,
+  }
+}
 
 /** Follow the requested straight line, slowing only moving axes near either rail end. */
 export function planPitotMove(
