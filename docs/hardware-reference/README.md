@@ -2,6 +2,8 @@
 
 These photos show the ENS 143 wind tunnel. They provide historical context for tracing the pressure tubing on the current installation.
 
+See the [static-pressure comparison procedure](static-pressure-comparison.md) for the spare-backpack-channel test.
+
 ## Tunnel and wall-ring location
 
 ![Overview of the ENS wind tunnel and its clear test section](ens-wind-tunnel-overview.png)
