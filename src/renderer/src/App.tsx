@@ -8,6 +8,7 @@ import {
   Settings,
   Link,
   Unlink,
+  Wind,
 } from 'lucide-react'
 import type { Action, Result, Snapshot } from '../../shared/model'
 import type { TrendPoint } from './TrendChart'
@@ -34,6 +35,7 @@ import type { PitotAction } from '../../shared/pitot'
 import { StingPage } from './views/Sting'
 import type { StingSample } from '../../domain/sting'
 import { recentTrendPoints } from '../../domain/trend-window'
+import { Ut363bt } from './views/Ut363bt'
 
 type Page =
   | 'Main'
@@ -45,12 +47,14 @@ type Page =
   | 'Calibration'
   | 'Sessions'
   | 'Hardware'
+  | 'Anemometer'
 const navigation: { name: Page; label: string; icon: typeof Activity }[] = [
   { name: 'Main', label: 'Home', icon: HomeIcon },
   { name: 'Pitot', label: 'Pitot', icon: ArrowRight },
   { name: 'Force Balance', label: 'Sting', icon: Scale },
   { name: 'Pressure graphs', label: 'Pressure Graphs', icon: Activity },
   { name: 'Pressure array', label: 'Pressure Array', icon: Grid2X2 },
+  { name: 'Anemometer', label: 'Anemometer', icon: Wind },
 ]
 export function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -441,7 +445,9 @@ export function App() {
                   ? 'Pressure Graphs'
                   : page === 'Pressure array'
                     ? 'Pressure Array'
-                    : page}
+                    : page === 'Anemometer'
+                      ? 'UT363BT Anemometer'
+                      : page}
             </h1>
             <div>
               {page === 'Pitot' && (
@@ -460,20 +466,24 @@ export function App() {
                   run={run}
                 />
               )}
-              <button
-                aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
-                onClick={openPageSettings}
-              >
-                <Settings size={18} />
-                Settings
-              </button>
-              <button
-                disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
-                onClick={record}
-              >
-                <RecordIcon />
-                {s.recording.active ? 'Stop recording' : 'Record data'}
-              </button>
+              {page !== 'Anemometer' && (
+                <>
+                  <button
+                    aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
+                    onClick={openPageSettings}
+                  >
+                    <Settings size={18} />
+                    Settings
+                  </button>
+                  <button
+                    disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
+                    onClick={record}
+                  >
+                    <RecordIcon />
+                    {s.recording.active ? 'Stop recording' : 'Record data'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -537,6 +547,7 @@ export function App() {
         {page === 'Pressure array' && (
           <PressureArray snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
         )}
+        {page === 'Anemometer' && <Ut363bt />}
       </main>
       {(error || notice) && (
         <Toast
