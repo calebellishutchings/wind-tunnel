@@ -62,6 +62,10 @@ Use **Calibration → Import calibration JSON** while the DAQ is disconnected to
 
 Calibration uses `reference = raw × scale + offset` and affects future samples only. Tare requires a fresh valid reading. Bridge inputs are raw counts until calibrated to N; the normal/axial channel assignments remain selectable because the older VI and manual disagree.
 
+## Historical hardware reference
+
+See the [ENS tunnel photos and Rev. 2 DAQ design notes](docs/hardware-reference/).
+
 ## Hardware behavior retained
 
 - All **37 channels**: four bridges, four thermocouples, atmospheric pressure, four local differential pressures, and 24 backpack pressures. Literal zeros, signed pressures, NaN/Infinity identity, quality, timestamp rollover, and raw serial monitoring are preserved.
