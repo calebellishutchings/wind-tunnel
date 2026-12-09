@@ -190,7 +190,7 @@
   stroke: #e8eef0;
   stroke-width: 1;
 }
-.ut363-chart polyline {
+.ut363-chart .ut363-trace {
   fill: none;
   stroke: #138b78;
   stroke-width: 3;
@@ -1996,7 +1996,7 @@ p {
 }
 .console-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   height: 48px;
   flex: 0 0 48px;
   background: #d3d7de;

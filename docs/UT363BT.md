@@ -22,6 +22,10 @@ The listener writes timestamped CSV files to `Documents\ENS-WindTunnel-Logs`. Th
 
 ## Readings
 
-The UT363BT broadcasts wind speed in m/s, regardless of the unit selected on its screen. The page displays m/s or converted mph, a rolling chart, a two-minute average, a peak, and Bluetooth signal strength. The broadcast does not include temperature.
+The decoder interprets the supported UT363BT advertisement's speed field as m/s, regardless of the unit selected on its screen. The page displays m/s or converted mph, a rolling two-minute chart, a sample average, a peak, and Bluetooth signal strength. This monitor decodes speed only; it does not expose temperature.
+
+After five seconds without a fresh reading, the live speed becomes unavailable while the two-minute history remains visible. Disconnect listener closes this page's stream; the Python listener continues its CSV log until stopped. Download CSV fetches the current listener session's complete log.
+
+The bridge and browser integration are covered by HTTP and synthetic-advertisement tests without opening Bluetooth or the tunnel hardware. Confirm decoded m/s against the physical meter before using it as a calibration reference. This feature is an independent monitor; its readings are not added to DAQ recordings or used to command the fan. The website remains static on GitHub Pages, and requires the optional local Python listener for this tab.
 
 This uses the UT363BT's public BLE manufacturer-data advertisement and does not pair with the device. If the listener receives advertisements but shows no readings in the page, confirm that the browser accepted the localhost connection and that the listener terminal is still open.

@@ -7,3 +7,4 @@ test-results/
 playwright-report/
 .test-data/
 *.log
+__pycache__/

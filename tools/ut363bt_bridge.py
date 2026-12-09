@@ -14,8 +14,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from bleak import BleakScanner
-
 PREFIX = bytes.fromhex("AA BB 10 05 37")
 SPEED_PATTERN = re.compile(rb"\s*(\d{1,3}\.\d{2})")
 COMPANY_ID = 0xBBAA
@@ -70,19 +68,19 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         pass
 
-    def add_cors_headers(self) -> bool:
+    def origin_allowed(self) -> bool:
         origin = self.headers.get("Origin", "")
         if origin not in allowed_origins:
             self.send_error(403, "This site origin is not allowed")
             return False
-        self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Vary", "Origin")
         return True
 
+    def add_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
+        self.send_header("Vary", "Origin")
+
     def do_OPTIONS(self) -> None:
-        origin = self.headers.get("Origin", "")
-        if origin not in allowed_origins:
-            self.send_error(403, "This site origin is not allowed")
+        if not self.origin_allowed():
             return
         self.send_response(204)
         self.add_cors_headers()
@@ -93,13 +91,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        if not self.add_cors_headers():
+        if not self.origin_allowed():
             return
         path = urlsplit(self.path).path
         if path == "/api/status":
             with state_lock:
                 payload = json.dumps({**latest, "sample_count": sample_count}).encode("utf-8")
             self.send_response(200)
+            self.add_cors_headers()
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -107,13 +106,15 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/download.csv":
-            if csv_file is not None:
-                csv_file.flush()
-            if csv_path is None or not csv_path.exists():
-                self.send_error(404, "No meter readings have been logged yet")
-                return
-            payload = csv_path.read_bytes()
+            with state_lock:
+                if csv_file is not None:
+                    csv_file.flush()
+                if csv_path is None or not csv_path.exists():
+                    self.send_error(404, "No meter readings have been logged yet")
+                    return
+                payload = csv_path.read_bytes()
             self.send_response(200)
+            self.add_cors_headers()
             self.send_header("Content-Type", "text/csv; charset=utf-8")
             self.send_header("Content-Disposition", f'attachment; filename="{csv_path.name}"')
             self.send_header("Content-Length", str(len(payload)))
@@ -123,6 +124,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/events":
             self.send_response(200)
+            self.add_cors_headers()
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "keep-alive")
@@ -154,6 +156,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 async def scan(name_filter: str) -> None:
+    from bleak import BleakScanner
     global latest, sample_count
 
     def on_advertisement(device, advertisement) -> None:
@@ -228,12 +231,14 @@ async def main() -> None:
         "https://calebellishutchings.github.io",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
         *args.origin,
     }
 
     args.output_directory.mkdir(parents=True, exist_ok=True)
-    csv_path = args.output_directory / f"ut363bt-{datetime.now():%Y%m%d-%H%M%S}.csv"
-    csv_file = csv_path.open("w", newline="", encoding="utf-8")
+    csv_path = args.output_directory / f"ut363bt-{datetime.now():%Y%m%d-%H%M%S-%f}.csv"
+    csv_file = csv_path.open("x", newline="", encoding="utf-8")
     csv_writer = csv.writer(csv_file)
     csv_writer.writerow(
         ["timestamp_local", "wind_speed_m_s", "wind_speed_mph", "rssi_dbm", "device_name", "manufacturer_data_hex"]
@@ -241,6 +246,7 @@ async def main() -> None:
     csv_file.flush()
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
     http_thread = threading.Thread(target=server.serve_forever, name="ut363bt-bridge-http", daemon=True)
     http_thread.start()
     print(f"Local listener ready on http://{args.host}:{args.port}")
