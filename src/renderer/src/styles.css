@@ -1982,6 +1982,10 @@ p {
   color: #fff;
   opacity: 1;
 }
+.tunnel-inputs .tunnel-emergency-stop {
+  height: 63px;
+  margin-top: 10px;
+}
 .target-warning {
   font-size: 11px;
   color: #8d5d21;

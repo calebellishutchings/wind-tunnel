@@ -151,6 +151,15 @@ export function Home({
             <Check size={17} />
             {applying ? 'Applying…' : 'Apply wind speed'}
           </button>
+          <button
+            className="tunnel-toggle stop-tunnel tunnel-emergency-stop"
+            disabled={!connected || s.disconnecting || stopping || !outputActive}
+            title="Immediately request zero fan output and cancel pending speed changes."
+            onClick={stop}
+          >
+            <OctagonX size={17} />
+            {stopping ? 'Stopping…' : 'Emergency stop'}
+          </button>
           {invalid && (
             <p className="target-warning" role="status">
               {invalid}
@@ -179,15 +188,6 @@ export function Home({
           </small>
         </div>
         <div className="control-settings-footer">
-          <button
-            className="tunnel-toggle stop-tunnel"
-            disabled={!connected || s.disconnecting || stopping || !outputActive}
-            title="Immediately request zero fan output and cancel pending speed changes."
-            onClick={stop}
-          >
-            <OctagonX size={17} />
-            {stopping ? 'Stopping…' : 'Emergency stop'}
-          </button>
           <button
             className="home-settings-button"
             aria-label="Home settings"
