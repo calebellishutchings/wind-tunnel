@@ -76,6 +76,7 @@ export class TunnelService {
   private transport: DaqTransport | null = null
   private wireSequence = 0
   private noDataTimer: ReturnType<typeof setTimeout> | undefined
+  private recoveryBlock: string | null = null
   constructor(
     private readonly settings: CalibrationStore,
     private readonly options: {
@@ -155,6 +156,62 @@ export class TunnelService {
     const event = { id: ++this.diagnosticId, at: Date.now(), level, message }
     this.diagnostics = [...this.diagnostics.slice(-99), event]
     this.recorder.append({ type: 'diagnostic', ...event })
+  }
+  automaticRecoveryBlock(): string | null {
+    return this.recoveryBlock
+  }
+  /** Restart only the sensor stream at the existing rate. Never change output or calibration. */
+  recoverDaq(reopen?: { path: string; baudRate: number }): Promise<void> {
+    const source = this.sourceVersion
+    const operation = this.actionQueue
+      .catch(() => {})
+      .then(async () => {
+        const s = this.snapshot()
+        if (
+          source !== this.sourceVersion ||
+          this.disposed ||
+          this.disconnecting ||
+          s.emergencyStopped
+        )
+          throw Error('DAQ recovery canceled because the session changed.')
+        if (this.recoveryBlock) throw Error(this.recoveryBlock)
+        if (
+          s.recording.active ||
+          ['moving', 'homing', 'connecting'].includes(s.pitot.status) ||
+          s.fan.requestedMillivolts > 0 ||
+          (s.fan.confirmedMillivolts ?? 0) > 0 ||
+          s.fan.status === 'sending'
+        )
+          throw Error(
+            'DAQ recovery is waiting for zero output, idle Pitot and a completed recording.',
+          )
+        this.fanRevision++
+        if (reopen) {
+          await this.connectDaq(reopen.path, reopen.baudRate, true)
+        } else {
+          if (!this.transport || this.daq.state !== 'connected')
+            throw Error('DAQ USB is not connected.')
+          // STOP and ALL_MEASURE must be separate, paced commands. Drain old input before resetting framing.
+          this.acquisition = 'stopped'
+          await this.transmit(new Uint8Array([0]))
+          await delay(300)
+          this.decoder = new DaqDecoder()
+          this.clock = new DeviceClock()
+          this.clockFault = false
+          this.lastGoodAtmosphere = null
+          this.pressureTare.clearHistory()
+          for (const m of Object.values(this.measurements)) m.quality = 'stale'
+          await this.transmit(acquisitionCommand(this.periodMs * 1000))
+          this.acquisition = 'running'
+          this.pressureSettlingUntil = Date.now() + 2000
+          this.diagnostic(
+            'info',
+            'Sensor stream restarted at the existing sampling rate; output, calibrations and pressure tare offsets preserved.',
+          )
+        }
+      })
+    this.actionQueue = operation
+    return operation
   }
   private pressureTareAvailability(ids: string[], now: number): { ready: boolean; reason: string } {
     let reason = ''
@@ -399,6 +456,7 @@ export class TunnelService {
         )
         break
       case 'daq-connect':
+        this.recoveryBlock = null
         await this.connectDaq(action.path, action.baudRate)
         break
       case 'daq-disconnect':
@@ -611,6 +669,10 @@ export class TunnelService {
   private transportLost(error: Error): void {
     if (this.daq.state === 'error') return
     const transport = this.transport
+    const s = this.snapshot()
+    if (s.fan.requestedMillivolts > 0 || (s.fan.confirmedMillivolts ?? 0) > 0 || s.recording.active)
+      this.recoveryBlock =
+        'DAQ connection was lost during an active run. Stop the equipment and use Reconnect to verify zero; automatic recovery will not resume that run.'
     this.transport = null
     this.markDisconnected()
     this.daq.state = 'error'
@@ -650,10 +712,15 @@ export class TunnelService {
     }
     if (failure) throw failure
   }
-  private async connectDaq(path: string, baudRate: number): Promise<void> {
+  private async connectDaq(path: string, baudRate: number, preserveTare = false): Promise<void> {
     this.requireSourceSwitch()
     await this.disconnectDaq()
+    const tare = this.pressureTare
     this.resetSource()
+    if (preserveTare) {
+      this.pressureTare = tare
+      this.pressureTare.clearHistory()
+    }
     this.daq = { ...initialDaq(), state: 'connecting', path, baudRate }
     const transport = this.options.transportFactory?.() ?? new SerialDaqTransport()
     this.transport = transport

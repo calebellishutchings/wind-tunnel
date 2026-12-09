@@ -67,7 +67,6 @@ export function App() {
   const [applying, setApplying] = useState(false)
   const applyGeneration = useRef(0)
   const [stopping, setStopping] = useState(false)
-  const autoAttempted = useRef(false)
   const [live] = useState(
     () =>
       new LiveFan(
@@ -144,6 +143,7 @@ export function App() {
     )
       return
     sourcesRef.current = next.sources
+    window.tunnel.setRecoverySources?.('pressure', [next.sources.pitot, next.sources.ring])
     setSettings(next)
   }
 
@@ -302,14 +302,24 @@ export function App() {
       )
     await connect(path)
   }, [connect])
+  const recoveryNotice = useRef('')
   useEffect(() => {
-    if (autoAttempted.current) return
-    autoAttempted.current = true
-    void run(async () => {
-      await connectDetected()
-      return { ok: true, value: undefined }
-    })
-  }, [connectDetected, run])
+    const states = snapshot?.recovery
+    if (!states) return
+    const status =
+      [states.daq, states.pitot].find((s) => s.phase === 'recovering') ??
+      [states.daq, states.pitot].find((s) => s.phase === 'exhausted') ??
+      [states.daq, states.pitot].find((s) => s.phase === 'waiting' || s.phase === 'paused')
+    const message = status?.message ?? ''
+    if (message === recoveryNotice.current) return
+    const previous = recoveryNotice.current
+    recoveryNotice.current = message
+    setError((current) => (current === previous ? '' : current))
+    if (message) {
+      if (status?.phase === 'exhausted') setError(message)
+      else setNotice(message)
+    } else setNotice((current) => (current === previous ? '' : current))
+  }, [snapshot?.recovery])
   useEffect(() => {
     if (!error && !notice) return
     const timer = setTimeout(() => {
@@ -318,12 +328,21 @@ export function App() {
     }, 8000)
     return () => clearTimeout(timer)
   }, [error, notice])
+  const previousDaqError = useRef<string | null>(null)
   useEffect(() => {
-    if (snapshot?.daq.error) setError(snapshot.daq.error)
+    const message = snapshot?.daq.error ?? null
+    const previous = previousDaqError.current
+    previousDaqError.current = message
+    if (message) setError(message)
+    else if (previous) setError((current) => (current === previous ? '' : current))
   }, [snapshot?.daq.error])
+  const previousFanError = useRef<string | null>(null)
   useEffect(() => {
-    const message = snapshot?.fan.error
+    const message = snapshot?.fan.error ?? null
+    const previous = previousFanError.current
+    previousFanError.current = message
     if (message) setError((current) => current || message)
+    else if (previous) setError((current) => (current === previous ? '' : current))
   }, [snapshot?.fan.error])
   const reconnect = () =>
     void run(async () => {
@@ -391,6 +410,7 @@ export function App() {
             disabled={
               s.disconnecting ||
               s.daq.state === 'connecting' ||
+              s.recovery?.daq.phase === 'recovering' ||
               (pending && s.daq.state !== 'connected')
             }
             onClick={s.daq.state === 'connected' ? disconnect : reconnect}

@@ -38,6 +38,8 @@ export class PitotService {
   private busy = false
   private generation = 0
   private motionPossible = false
+  private recoveryBlock: string | null = null
+  private probing: Promise<void> | null = null
   constructor(
     private readonly options: Options = {},
     private readonly diagnostic: (message: string) => void = () => {},
@@ -45,8 +47,43 @@ export class PitotService {
   snapshot(): PitotState {
     return structuredClone(this.state)
   }
+  automaticRecoveryBlock(): string | null {
+    return this.recoveryBlock
+  }
+  /** Idle, read-only heartbeat. A failed probe never resumes a move. */
+  probe(): Promise<void> {
+    if (this.probing) return this.probing
+    if (this.busy || this.connection || this.state.status !== 'ready' || !this.state.position)
+      return Promise.resolve()
+    const position = { ...this.state.position }
+    this.busy = true
+    const operation = this.readPosition(position.x, position.y)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        if (message.includes('expected completed'))
+          this.recoveryBlock =
+            'Pitot position changed unexpectedly. Inspect the controller and reconnect explicitly.'
+        this.lost(error instanceof Error ? error : Error(message))
+        throw error
+      })
+      .finally(() => {
+        this.busy = false
+        this.probing = null
+      })
+    this.probing = operation
+    return operation
+  }
+  async recover(allowed: () => boolean = () => true): Promise<void> {
+    if (this.recoveryBlock) throw Error(this.recoveryBlock)
+    if (this.busy || this.motionPossible)
+      throw Error('Pitot recovery is waiting for motion to finish.')
+    await this.closeTransport()
+    if (!allowed()) throw Error('Pitot recovery canceled because the session changed.')
+    await this.act({ type: 'connect' })
+  }
   async act(input: unknown): Promise<void> {
     const action = pitotActionSchema.parse(input)
+    if (this.probing && ['move', 'home'].includes(action.type)) await this.probing.catch(() => {})
     if (action.type !== 'connect') return this.perform(action)
     if (this.connection) return this.connection
     if (this.transport && this.verified && this.state.homed && this.state.status === 'ready') return
@@ -62,8 +99,10 @@ export class PitotService {
     if (action.type === 'stop') return this.stop()
     if (action.type === 'disconnect') return this.disconnect()
     if (this.busy) throw Error('Pitot is busy; wait for completion or press Stop Pitot')
-    if (action.type === 'connect' && this.transport)
-      throw Error('Disconnect the Pitot before reconnecting')
+    if (action.type === 'connect' && this.transport) {
+      if (this.state.status === 'fault' && !this.motionPossible) await this.closeTransport()
+      else throw Error('Disconnect the Pitot before reconnecting')
+    }
     if (action.type !== 'connect') {
       if (!this.transport || !this.verified || this.state.status === 'fault')
         throw Error('Connect the Pitot controller first')
@@ -78,6 +117,9 @@ export class PitotService {
         else await this.move(action.x, action.y)
       }
     } catch (error) {
+      if (/identity|motion settings differ|software endstops|home switches/i.test(String(error)))
+        this.recoveryBlock =
+          'Pitot identity or motion configuration did not match. Inspect the controller before reconnecting.'
       if (this.motionPossible) await this.stop().catch(() => {})
       this.state.homed = false
       this.state.position = null
@@ -193,6 +235,7 @@ export class PitotService {
     this.motionPossible = false
     this.state.homed = true
     this.state.status = 'ready'
+    this.recoveryBlock = null
     this.diagnostic(
       'Pitot X/Y homing completed; Marlin reports zero. Native homing speed restored.',
     )
@@ -350,6 +393,7 @@ export class PitotService {
     this.state.status = 'fault'
     this.state.error =
       'Pitot emergency stop requested. Power-cycle the controller, then reconnect and home.'
+    this.recoveryBlock = this.state.error
     this.motionPossible = false
     this.log('tx', 'M112')
     // Emergency parser is verified before motion. Bypass the normal command/ack path.

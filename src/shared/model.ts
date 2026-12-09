@@ -124,6 +124,7 @@ export interface FanState {
   error: string | null
 }
 export interface Snapshot {
+  recovery?: import('./recovery').RecoverySnapshot
   pressureTare?: Record<'sources' | 'array', { ready: boolean; reason: string }>
   windSpeed?: WindSpeedState
   disconnecting: boolean
@@ -172,6 +173,7 @@ export type Action =
   | { type: 'reset-calibration'; channelId: string }
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 export interface TunnelApi {
+  setRecoverySources?(kind: 'pressure' | 'sting', ids: string[]): void
   exportStingSamples(rows: StingSample[]): Promise<Result<string | null>>
   windAct(action: WindSpeedAction): Promise<Result>
   exportWindProfile(): Promise<Result<string | null>>

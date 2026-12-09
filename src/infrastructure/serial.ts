@@ -21,6 +21,7 @@ export class SerialRegistry {
   private available = new Set<BrowserSerialPort>()
   private owners = new Set<BrowserSerialPort>()
   private selectedPitot: BrowserSerialPort | undefined
+  private detached = new WeakSet<BrowserSerialPort>()
   constructor(private readonly access: () => BrowserSerial | undefined = () => navigator.serial) {}
   private api(): BrowserSerial {
     const serial = this.access()
@@ -42,13 +43,23 @@ export class SerialRegistry {
     }
   }
   async refresh(): Promise<PortInfo[]> {
-    const ports = await this.api().getPorts()
+    const ports = (await this.api().getPorts()).filter((port) => !this.detached.has(port))
     this.available = new Set(ports)
     ports.forEach((port) => this.register(port))
     return this.list()
   }
   list(): PortInfo[] {
     return [...this.available].map((port) => this.info(port))
+  }
+  usbEvent(event: Event, connected: boolean): void {
+    const candidate = (event as Event & { port?: BrowserSerialPort }).port ?? event.target
+    if (!candidate || typeof (candidate as BrowserSerialPort).getInfo !== 'function') return
+    const port = candidate as BrowserSerialPort
+    if (connected) this.detached.delete(port)
+    else {
+      this.detached.add(port)
+      this.available.delete(port)
+    }
   }
   pitotPorts(): PortInfo[] {
     return this.selectedPitot && this.available.has(this.selectedPitot)
@@ -65,6 +76,7 @@ export class SerialRegistry {
       ],
     })
     this.register(port)
+    this.detached.delete(port)
     const info = this.info(port)
     if (!matches(kind, info))
       throw Error(`The selected device is not the expected ${kind} USB device`)
@@ -190,6 +202,7 @@ export class BrowserSerialTransport implements DaqTransport {
         // Closing during open still closes the eventual handle before it can be reused.
         await this.opening?.catch(() => {})
         await this.reader?.cancel().catch(() => {})
+        await this.writer?.abort().catch(() => {})
         await this.reading
         this.reader?.releaseLock()
         this.writer?.releaseLock()

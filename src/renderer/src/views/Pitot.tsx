@@ -267,6 +267,10 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
         <strong>{s.pitot.path ?? (ports.length === 1 ? ports[0]!.path : 'Not connected')}</strong>
       </div>
       <div className="settings-advanced">
+        <p className="help-text" role="status">
+          {s.recovery?.pitot.message ||
+            'Automatic USB recovery and idle connection checks are enabled. Interrupted moves and emergency stops are never resumed automatically.'}
+        </p>
         <details className="advanced-settings">
           <summary>Advanced connection settings</summary>
           <p className="panel-note">

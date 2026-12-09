@@ -4,7 +4,7 @@ Browser acquisition and control for the ENS wind tunnel, using desktop **Edge or
 
 **Use Disconnect before closing or reloading.** It requests acknowledged fan zero, stops acquisition, finalizes the recording, and releases both USB connections. Closing a tab cannot reliably finish asynchronous hardware cleanup. Physical VFD Stop and Pitot power cutoff remain available to the operator.
 
-**Connecting the identified Pitot automatically homes X and Y.** Opening the website also attempts this when it already has permission for a single matching controller. Keep the mechanism clear. A single previously authorized DAQ also connects automatically; it starts acquisition with a DAC-zero attempt and never resumes a nonzero fan target.
+**Connecting the identified Pitot automatically homes X and Y.** Opening the website also attempts this when it already has permission for a single matching controller. Keep the mechanism clear. A single previously authorized DAQ also connects automatically; it starts acquisition with a DAC-zero attempt and never resumes a nonzero fan target. Automatic recovery now handles transient startup failures and stale/missing sensor streams with bounded retries; see [USB recovery behavior](docs/INTERFACE.md#automatic-usb-recovery). It pauses during active runs and respects explicit Disconnect/Stop actions.
 
 The original desktop application is preserved on the `electron-app` branch at `f6b4492`; `main` is the browser application. Existing dated capture/commissioning/distribution documents describe the Electron releases and remain historical evidence.
 
@@ -30,7 +30,7 @@ The built application caches its UI for offline use after a successful online vi
 
 ### Sting / Force Balance
 
-Open **Sting** to see all four live HX711 bridge inputs, selectable normal/axial force channels, calibrated force histories, tare, N/lbf/kgf display units, point sampling and CSV export. If no N calibration is active, raw counts remain visible. **Use LabVIEW sting curves (Bridges 2/3)** explicitly loads the installation VI's saved mass calibrations converted to N. Check directional wiring and a known load, then tare unloaded. The VI assigns Normal to strain2 and Axial to strain3; its manual reverses them, so the selections remain editable and persistent. Existing custom calibrations are preserved until replacement. See [sting source evidence and operation](docs/STING.md). No firmware or LabVIEW edits are required.
+Open **Sting** to see all four live HX711 bridge inputs, selectable normal/axial force channels, calibrated force histories, tare, N/lbf/kgf display units, point sampling and CSV export. If no N calibration is active, raw counts remain visible and the page explicitly says calibration is required. Saved calibrations are restored automatically, with an exact local backup; missing curves are never silently replaced. **Use LabVIEW sting curves (Bridges 2/3)** explicitly loads the installation VI's saved mass calibrations converted to N. Check directional wiring and a known load, then tare unloaded. The VI assigns Normal to strain2 and Axial to strain3; its manual reverses them, so the selections remain editable and persistent. Existing custom calibrations are preserved until replacement. See [sting source evidence and operation](docs/STING.md). No firmware or LabVIEW edits are required.
 
 ### Wind-speed control and measured mapping
 

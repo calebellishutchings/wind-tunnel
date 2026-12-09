@@ -67,7 +67,13 @@ export function Home({
   const max = mph ? 70 : 59
   const unit = mph ? 'mph' : '%'
   const connected = s.daq.state === 'connected'
-  const blocked = !connected || s.disconnecting || s.emergencyStopped || !!s.windSpeed?.active
+  const blocked =
+    !connected ||
+    s.disconnecting ||
+    s.emergencyStopped ||
+    !!s.windSpeed?.active ||
+    s.recovery?.daq.phase === 'recovering' ||
+    s.recovery?.pitot.phase === 'recovering'
   const invalid = targetError(s, settings)
   const change = (n: number) => {
     if (Number.isFinite(n))

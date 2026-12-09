@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RotateCcw } from 'lucide-react'
 import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
@@ -63,6 +63,9 @@ export function StingPage({
   onSamples: (rows: StingSample[]) => void
 }) {
   const [axes, setAxes] = useState(loadAxes)
+  useEffect(() => {
+    window.tunnel.setRecoverySources?.('sting', [axes.normal, axes.axial])
+  }, [axes.normal, axes.axial])
   const [unit, setUnit] = useState<ForceUnit>('N')
   const [message, setMessage] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -320,6 +323,15 @@ export function StingPage({
           <header>
             <h2>Normal and axial force history</h2>
           </header>
+          {[axes.normal, axes.axial].some(
+            (id) => !s.calibrations[id] || s.calibrations[id]?.unit !== 'N',
+          ) && (
+            <p className="sting-calibration-notice" role="status">
+              Force calibration required. Open Sting Settings → Advanced settings → Calibration, or
+              explicitly apply the saved LabVIEW curves. USB reconnection does not replace
+              calibration.
+            </p>
+          )}
           <div className="sting-force-readouts">
             {(['normal', 'axial'] as const).map((axis, i) => {
               const id = axes[axis],

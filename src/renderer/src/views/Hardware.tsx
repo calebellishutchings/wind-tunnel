@@ -70,6 +70,17 @@ export function Hardware({
         </p>
       </Panel>
       <div className="settings-advanced">
+        <Panel title="Automatic connection recovery">
+          <p className="help-text">
+            Enabled by default. Up to 3 stream restarts, then 3 USB reconnects at the existing baud
+            rate. Recovery waits for zero output, idle motion and completed recordings. No
+            calibration or sensor values are changed.
+          </p>
+          <p role="status">
+            {s.recovery?.daq.message ||
+              'DAQ connection and sensor freshness are monitored automatically.'}
+          </p>
+        </Panel>
         <div className="two-columns">
           <Panel
             title="DAQ connection"

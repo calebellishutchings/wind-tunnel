@@ -14,6 +14,8 @@ import publishedWindProfile from '../config/wind-speed.json'
 import { WIND_SWEEP_LIMIT_PERCENT } from '../shared/wind-speed'
 import { z } from 'zod'
 import { stingCsv, stingSamplesSchema } from '../domain/sting'
+import { ConnectionRecovery } from '../main/connection-recovery'
+import { isDaqPort } from '../shared/daq-device'
 
 const canceled = (error: unknown) =>
   error instanceof DOMException && ['AbortError', 'NotFoundError'].includes(error.name)
@@ -82,13 +84,31 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   let shuttingDown = false
   let connectionRevision = 0
   let hardwareRequests = 0
-  let autoConnectPitot = true
-  let automaticPitotAttempt: Promise<void> | null = null
+  let recovery: ConnectionRecovery | null = null
+  let allDisconnected = false
+  const monitored = { pressure: ['press1', 'press2'], sting: ['strain2', 'strain3'] }
+  try {
+    const axes = JSON.parse(
+      localStorage.getItem(`ens-wind-tunnel:${scope}:sting-axes-v2`) ??
+        localStorage.getItem(`ens-wind-tunnel:${scope}:sting-axes`) ??
+        'null',
+    )
+    if (
+      axes &&
+      /^strain[1-4]$/.test(axes.normal) &&
+      /^strain[1-4]$/.test(axes.axial) &&
+      axes.normal !== axes.axial
+    )
+      monitored.sting = [axes.normal, axes.axial]
+  } catch {
+    /* Default wiring is used only for connection health monitoring. */
+  }
   let shutdown: Promise<Result> | null = null
   const currentSnapshot = () => {
     const snapshot = service.snapshot()
     snapshot.disconnecting ||= shuttingDown
     snapshot.windSpeed = wind.snapshot()
+    if (recovery) snapshot.recovery = recovery.snapshot()
     return snapshot
   }
   const publish = () => {
@@ -191,6 +211,17 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     )
   }
   const api: TunnelApi = {
+    setRecoverySources(kind, ids) {
+      if (
+        ids.length !== 2 ||
+        (kind === 'sting' && new Set(ids).size !== 2) ||
+        !ids.every((id) =>
+          CHANNELS.some((c) => c.id === id && (kind === 'sting' ? c.bank === 2 : c.unit === 'Pa')),
+        )
+      )
+        return
+      monitored[kind] = [...new Set(ids)]
+    },
     exportStingSamples: (rows) =>
       result(() =>
         files(async () => {
@@ -217,6 +248,10 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
           await wind.cancel()
           return
         }
+        if (recovery?.isRecovering('daq') || recovery?.isRecovering('pitot'))
+          throw Error(
+            'Instrument connection recovery is in progress. Apply speed or start calibration after it finishes.',
+          )
         if (fileOperation) throw Error('Finish the current file operation first')
         if (action.type === 'wind-calibration-start') {
           const options = z
@@ -307,9 +342,28 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       }
     },
     act(action) {
+      if (action.type === 'daq-connect') {
+        recovery?.manual('daq', true)
+        recovery?.acquisition(true)
+        if (allDisconnected) {
+          recovery?.manual('pitot', true)
+          allDisconnected = false
+        }
+      } else if (action.type === 'daq-disconnect') {
+        connectionRevision++
+        recovery?.manual('daq', false)
+      } else if (action.type === 'acquisition') recovery?.acquisition(action.running)
       if (wind.active) void wind.cancel('Sweep stopped by a manual command.')
       const requestedRevision = connectionRevision
       return result(async () => {
+        if (
+          (recovery?.isRecovering('daq') || recovery?.isRecovering('pitot')) &&
+          action.type === 'fan-output' &&
+          action.percent > 0
+        )
+          throw Error(
+            'DAQ connection recovery is in progress. Apply the speed after recovery finishes.',
+          )
         if (action.type === 'fan-output' && action.percent > WIND_SWEEP_LIMIT_PERCENT)
           throw Error('Fan output is capped at 59% for this wind tunnel')
         if (
@@ -333,11 +387,17 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       })
     },
     pitotAct(action) {
-      if (action.type === 'disconnect') autoConnectPitot = false
-      else if (action.type === 'connect') autoConnectPitot = true
+      if (action.type === 'disconnect' || action.type === 'stop') {
+        connectionRevision++
+        recovery?.manual('pitot', false)
+      } else if (action.type === 'connect') recovery?.manual('pitot', true)
       if (wind.active) void wind.cancel('Sweep stopped because the Pitot controller was operated.')
       const requestedRevision = connectionRevision
       return result(async () => {
+        if (recovery?.isRecovering('daq') && !['stop', 'disconnect'].includes(action.type))
+          throw Error(
+            'DAQ connection recovery is in progress. Operate the Pitot after it finishes.',
+          )
         if (shuttingDown && !['stop', 'disconnect'].includes(action.type))
           throw Error('Disconnect is in progress')
         const connecting = action.type === 'connect'
@@ -366,7 +426,10 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       return result(async () => {
         if (shuttingDown) throw Error('Disconnect is in progress')
         try {
-          return await serialRegistry.request(kind)
+          const port = await serialRegistry.request(kind)
+          recovery?.manual(kind, true)
+          recovery?.wake(true)
+          return port
         } catch (error) {
           if (canceled(error)) return null
           throw error
@@ -377,6 +440,8 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     startRecording: () =>
       result(() =>
         files(async () => {
+          if (recovery?.isRecovering('daq') || recovery?.isRecovering('pitot'))
+            throw Error('Wait for instrument connection recovery before starting a recording.')
           const session = service.snapshot()
           if (session.daq.state !== 'connected') throw Error('Connect a DAQ before recording')
           const name = `ENS-hardware-${new Date().toISOString().replaceAll(':', '-')}.jsonl`
@@ -411,7 +476,9 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     listRecordings: () => result(() => recorder.storage.list()),
     disconnect() {
       if (shutdown) return shutdown
-      autoConnectPitot = false
+      recovery?.manual('daq', false)
+      recovery?.manual('pitot', false)
+      allDisconnected = true
       shuttingDown = true
       void wind.cancel('Sweep stopped by Disconnect.')
       connectionRevision++
@@ -473,6 +540,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       ),
   }
   await service.initialize()
+  if (settings.loadWarning) service.diagnostic('warning', settings.loadWarning)
   try {
     await wind.initialize()
   } catch (error) {
@@ -483,40 +551,76 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   } catch (error) {
     service.diagnostic('error', `Recordings unavailable: ${String(error)}`)
   }
-  let authorized = false
-  try {
-    await serialRegistry.refresh()
-    authorized = true
-  } catch (error) {
-    service.diagnostic('warning', String(error))
+  async function withHardware(operation: () => Promise<void>): Promise<void> {
+    const revision = connectionRevision
+    hardwareRequests++
+    try {
+      await hardwareLock.acquire()
+      if (shuttingDown || revision !== connectionRevision)
+        throw Error('Recovery canceled by Disconnect.')
+      await operation()
+    } finally {
+      hardwareRequests--
+      releaseIfIdle()
+      publish()
+    }
   }
+  recovery = new ConnectionRecovery({
+    snapshot: () => service.snapshot(),
+    requiredChannels: () => [...monitored.pressure, ...monitored.sting],
+    ports: async () => {
+      const ports = await serialRegistry.refresh()
+      return [...ports.filter(isDaqPort), ...serialRegistry.pitotPorts()]
+    },
+    paused: () => shuttingDown || fileOperation || hardwareRequests > 0 || wind.active,
+    blocked: (kind) =>
+      kind === 'daq' ? service.automaticRecoveryBlock() : service.pitot.automaticRecoveryBlock(),
+    connectDaq: (port, reopen) =>
+      withHardware(async () => {
+        const baudRate = service.snapshot().daq.baudRate
+        if (reopen) await service.recoverDaq({ path: port.path, baudRate })
+        else await service.act({ type: 'daq-connect', path: port.path, baudRate })
+      }),
+    restartStream: () => service.recoverDaq(),
+    verifyZero: () => service.act({ type: 'fan-output', percent: 0 }),
+    connectPitot: () =>
+      withHardware(async () => {
+        const revision = connectionRevision
+        await service.pitot.recover(
+          () =>
+            !shuttingDown &&
+            revision === connectionRevision &&
+            !service.snapshot().emergencyStopped,
+        )
+      }),
+    probePitot: () => service.pitot.probe(),
+    log: (message) => service.diagnostic('info', message),
+  })
   setInterval(publish, 100)
-  function connectAutomaticPitot(): Promise<void> {
-    if (automaticPitotAttempt) return automaticPitotAttempt
-    automaticPitotAttempt = (async () => {
-      if (!autoConnectPitot || shuttingDown || service.snapshot().pitot.status !== 'disconnected')
-        return
-      await serialRegistry.refresh()
-      if (!autoConnectPitot || shuttingDown || service.snapshot().pitot.status !== 'disconnected')
-        return
-      if (serialRegistry.pitotPorts().length === 1) await api.pitotAct({ type: 'connect' })
-    })()
-      .catch((error) => service.diagnostic('warning', `Pitot discovery: ${String(error)}`))
-      .finally(() => {
-        automaticPitotAttempt = null
-      })
-    return automaticPitotAttempt
-  }
-  navigator.serial?.addEventListener('connect', () => {
-    void connectAutomaticPitot()
+  setInterval(() => {
+    void recovery?.tick()
+  }, 1000)
+  navigator.serial?.addEventListener('connect', (event) => {
+    serialRegistry.usbEvent(event, true)
+    recovery?.wake(true)
+    void recovery?.tick()
+  })
+  navigator.serial?.addEventListener('disconnect', (event) => {
+    serialRegistry.usbEvent(event, false)
+    recovery?.wake()
+    void recovery?.tick()
   })
   window.addEventListener('focus', () => {
-    void connectAutomaticPitot()
+    recovery?.wake()
+    void recovery?.tick()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && wind.active)
       void wind.cancel('Sweep stopped because this tab was hidden.')
-    if (!document.hidden) void connectAutomaticPitot()
+    if (!document.hidden) {
+      recovery?.wake()
+      void recovery?.tick()
+    }
   })
   window.addEventListener('beforeunload', (event) => {
     if (ownsHardware() || recorder.active || service.snapshot().disconnecting || fileOperation) {
@@ -525,6 +629,6 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     }
   })
   // Grant-free listing only. First-time access is always an explicit browser prompt.
-  if (authorized) void connectAutomaticPitot()
+  void recovery.tick()
   return api
 }
