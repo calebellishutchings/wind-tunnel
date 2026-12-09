@@ -577,7 +577,12 @@ export function App() {
           />
         )}
         {page === 'Pressure array' && (
-          <PressureArray snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
+          <PressureArray
+            snapshot={s}
+            history={pressureHistory}
+            sources={settings.sources}
+            settingsHost={pageSettingsHost}
+          />
         )}
       </main>
       {(error || notice) && (

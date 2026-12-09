@@ -2616,7 +2616,7 @@ td {
 }
 .pressure-array-layout {
   display: grid;
-  grid-template-columns: minmax(290px, 0.8fr) minmax(0, 1.6fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -2627,14 +2627,12 @@ td {
   min-height: 0;
   margin: 0;
 }
-.pressure-array-values .panel-heading {
-  flex: 0 0 auto;
-}
 .pressure-array-values .pressure-grid {
   flex: 1;
   min-height: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  padding: 12px;
   gap: 7px;
 }
 .pressure-array-values .pressure-cell {
@@ -2655,8 +2653,9 @@ td {
   font-size: 10px;
 }
 .pressure-array-values .pressure-cell > strong {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 2;
+  padding-right: 16px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2681,6 +2680,7 @@ td {
   height: 4px;
 }
 .pressure-array-chart,
+.pressure-array-values,
 .pressure-source-card {
   display: flex;
   flex-direction: column;
@@ -2692,6 +2692,7 @@ td {
   background: #fff;
 }
 .pressure-array-chart > header,
+.pressure-array-values > header,
 .pressure-source-card > header {
   padding: 12px 14px;
   flex: 0 0 auto;
@@ -2699,10 +2700,31 @@ td {
   background: #d3d7de;
 }
 .pressure-array-chart h2,
+.pressure-array-values h2,
 .pressure-source-card h2 {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+}
+.pressure-array-wind {
+  flex: 0 0 auto;
+  border-top: 1px solid #c4cbd5;
+  border-bottom: 1px solid #c4cbd5;
+}
+.pressure-array-wind h3 {
+  margin: 0;
+  padding: 8px 14px;
+  background: #d3d7de;
+  border-bottom: 1px solid #c4cbd5;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pressure-array-wind .speed-readouts {
+  padding: 10px 14px;
+}
+.pressure-array-wind [data-testid] {
+  margin-top: 4px;
+  font-size: 22px;
 }
 .pressure-trend {
   position: relative;

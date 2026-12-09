@@ -6,6 +6,8 @@ import { PressureGrid } from './Measurements'
 import { seriesColor, type PlotSeries } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
 import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../../domain/trend-window'
+import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
+import type { AirspeedSources } from '../../../shared/operator'
 
 /** Pressure views have their own sizing; the other tabs retain their existing layout. */
 export function PressureGraphs({
@@ -91,10 +93,12 @@ export function PressureGraphs({
 export function PressureArray({
   snapshot: s,
   history,
+  sources,
   settingsHost,
 }: {
   snapshot: Snapshot
   history: Record<string, TrendPoint[]>
+  sources: AirspeedSources
   settingsHost: HTMLElement | null
 }) {
   const channels = CHANNELS.filter((c) => c.bank === 6)
@@ -161,9 +165,32 @@ export function PressureArray({
     <>
       {settingsHost && createPortal(configuration, settingsHost)}
       <div className="pressure-array-layout">
-        <Panel title="Backpack differential pressures" className="pressure-array-values">
+        <section className="pressure-array-values">
+          <header>
+            <h2>Backpack differential pressures</h2>
+          </header>
           <PressureGrid snapshot={s} />
-        </Panel>
+          <section className="pressure-array-wind" aria-label="Wind speed readings">
+            <h3>Wind speed</h3>
+            <div className="speed-readouts">
+              {(['ring', 'pitot'] as const).map((kind) => {
+                const result =
+                  s.daq.state === 'connected' ? snapshotAirspeed(s, sources[kind]) : null
+                return (
+                  <div key={kind} className={kind} title={airspeedStatus(s, sources[kind])}>
+                    <strong>
+                      <i />
+                      {kind === 'ring' ? 'central_ring' : 'pitot'}
+                    </strong>
+                    <div data-testid={`array-${kind}-airspeed`}>
+                      {format(result ? speedIn(result.speed, 'mph') : null)} <span>mph</span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        </section>
         <section className="pressure-array-chart">
           <header>
             <h2>24 pressure array graphs</h2>
