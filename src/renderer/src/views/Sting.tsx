@@ -7,18 +7,13 @@ import { Panel, QualityBadge, format } from '../components/ui'
 import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
 import { PressureTrend } from './Pressure'
+import { SpeedChart } from './Home'
+import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
+import type { AirspeedSources } from '../../../shared/operator'
 
 const legacyKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
 const key = `${legacyKey}-v2`
-const rawViewKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-show-raw`
 const bridges = CHANNELS.filter((c) => c.bank === 2)
-function loadRawView(): boolean {
-  try {
-    return localStorage.getItem(rawViewKey) === 'true'
-  } catch {
-    return false
-  }
-}
 function loadAxes(): { normal: string; axial: string } {
   let selected = { normal: 'strain3', axial: 'strain2' }
   try {
@@ -47,6 +42,8 @@ export function StingPage({
   snapshot: s,
   history,
   forceHistory,
+  speedHistory,
+  sources,
   act,
   pending,
   samples,
@@ -56,6 +53,8 @@ export function StingPage({
   settingsHost?: HTMLElement | null
   snapshot: Snapshot
   history: Record<string, TrendPoint[]>
+  speedHistory: Record<'pitot' | 'ring', TrendPoint[]>
+  sources: AirspeedSources
   forceHistory: Record<string, TrendPoint[]>
   act: (action: Action) => unknown
   pending: boolean
@@ -69,20 +68,12 @@ export function StingPage({
   const [unit, setUnit] = useState<ForceUnit>('N')
   const [message, setMessage] = useState('')
   const [exporting, setExporting] = useState(false)
-  const [showRaw, setShowRaw] = useState(loadRawView)
+  const [seconds, setSeconds] = useState(60)
   const [rawSelected, setRawSelected] = useState(bridges.map((c) => c.id))
   const [rawLayout, setRawLayout] = useState('overlay')
   const rawHistory = (
     <StingRawHistory snapshot={s} history={history} selected={rawSelected} layout={rawLayout} />
   )
-  const changeRawView = (show: boolean) => {
-    setShowRaw(show)
-    try {
-      localStorage.setItem(rawViewKey, String(show))
-    } catch {
-      setMessage('Raw history display is available for this visit; browser storage is unavailable.')
-    }
-  }
   const choose = (normal: string, axial: string) => {
     setAxes({ normal, axial })
     try {
@@ -194,18 +185,8 @@ export function StingPage({
           </label>
         ))}
       </div>
-      <Panel title="On this page">
-        <label className="setting-row sting-raw-toggle">
-          Show raw sting bridge history on page
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Show raw sting bridge history on page"
-            checked={showRaw}
-            onChange={(e) => changeRawView(e.target.checked)}
-          />
-        </label>
-        <div className="settings-advanced">
+      <div className="settings-advanced">
+        <Panel title="Raw bridge readings">
           <label className="field">
             Raw bridge graph layout
             <select
@@ -243,8 +224,9 @@ export function StingPage({
               </label>
             ))}
           </div>
-        </div>
-      </Panel>
+        </Panel>
+        {rawHistory}
+      </div>
       <div className="settings-advanced">
         <Panel
           title="Sting sampled data"
@@ -318,7 +300,7 @@ export function StingPage({
   return (
     <>
       {settingsHost && createPortal(configuration, settingsHost)}
-      <div className={`sting-page-layout ${showRaw ? 'with-raw' : ''}`}>
+      <div className="sting-page-layout">
         <section className="sting-graph-card sting-force-card">
           <header>
             <h2>Normal and axial force history</h2>
@@ -363,13 +345,7 @@ export function StingPage({
                   >
                     {format(value === null ? null : forceIn(value, unit), 3)} <span>{unit}</span>
                   </div>
-                  <div className="sting-readout-detail" title={`Live bridge counts · ${id}`}>
-                    <span>
-                      <span data-testid={`sting-${axis}-raw`}>
-                        {m?.rawSpecial ?? format(m?.raw, 0)}
-                      </span>{' '}
-                      counts
-                    </span>
+                  <div className="sting-readout-detail" title="Reading quality">
                     <QualityBadge quality={m?.quality ?? 'missing'} />
                   </div>
                 </div>
@@ -390,7 +366,43 @@ export function StingPage({
             }))}
           />
         </section>
-        {showRaw && rawHistory}
+        <section className="sting-graph-card sting-speed-card speed-panel">
+          <header>
+            <h2>Wind speed</h2>
+            <div className="time-selector" aria-label="Sting wind speed history duration">
+              {[30, 60, 300].map((n) => (
+                <button key={n} aria-pressed={seconds === n} onClick={() => setSeconds(n)}>
+                  {n === 30 ? '30s' : n === 60 ? '1m' : '5m'}
+                </button>
+              ))}
+            </div>
+          </header>
+          <div className="speed-readouts">
+            {(['ring', 'pitot'] as const).map((kind) => {
+              const result = s.daq.state === 'connected' ? snapshotAirspeed(s, sources[kind]) : null
+              return (
+                <div key={kind} className={kind} title={airspeedStatus(s, sources[kind])}>
+                  <strong>
+                    <i />
+                    {kind === 'ring' ? 'central_ring' : 'pitot'}
+                  </strong>
+                  <div data-testid={`sting-${kind}-airspeed`}>
+                    {format(result ? speedIn(result.speed, 'mph') : null)} <span>mph</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="home-chart">
+            <SpeedChart
+              history={speedHistory}
+              at={s.at}
+              seconds={seconds}
+              connected={s.daq.state === 'connected'}
+              unit="mph"
+            />
+          </div>
+        </section>
       </div>
     </>
   )

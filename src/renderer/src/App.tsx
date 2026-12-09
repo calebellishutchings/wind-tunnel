@@ -553,6 +553,8 @@ export function App() {
             snapshot={s}
             history={history}
             forceHistory={forceHistory}
+            speedHistory={speedHistory}
+            sources={settings.sources}
             act={act}
             pending={pending || s.disconnecting}
             settingsHost={pageSettingsHost}

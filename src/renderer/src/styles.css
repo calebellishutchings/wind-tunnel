@@ -3279,13 +3279,10 @@ td {
 }
 .sting-page-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   flex: 1;
   min-height: 0;
-}
-.sting-page-layout.with-raw {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .sting-graph-card {
   display: flex;
@@ -3322,9 +3319,10 @@ td {
 .sting-force-readout:last-child {
   text-align: right;
 }
-.sting-page-layout.with-raw .sting-force-readouts,
-.sting-page-layout.with-raw .sting-raw-readouts {
-  min-height: 144px;
+.sting-page-layout .sting-force-readouts,
+.sting-speed-card .speed-readouts {
+  min-height: 112px;
+  align-items: center;
   align-content: center;
 }
 .sting-readout-label,
@@ -3417,16 +3415,9 @@ td {
   font-size: 12px;
   color: #647084;
 }
-.sting-settings > .sting-raw-card {
+.sting-settings .sting-raw-card {
   height: 400px;
   margin-bottom: 14px;
-}
-.sting-raw-toggle {
-  gap: 12px;
-  margin: 14px 0;
-}
-.sting-raw-toggle input {
-  accent-color: #407ed1;
 }
 @media (max-width: 800px) {
   .sting-force-readouts,
@@ -3445,12 +3436,12 @@ td {
   }
 }
 @media (max-width: 620px) {
-  .sting-page-layout.with-raw {
+  .sting-page-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
-  .sting-page-layout.with-raw .sting-force-readouts,
-  .sting-page-layout.with-raw .sting-raw-readouts {
+  .sting-page-layout .sting-force-readouts,
+  .sting-speed-card .speed-readouts {
     min-height: 0;
   }
 }

@@ -278,7 +278,7 @@ export function Home({
   )
 }
 
-function SpeedChart({
+export function SpeedChart({
   history,
   anemometer,
   at,
@@ -287,7 +287,7 @@ function SpeedChart({
   unit,
 }: {
   history: Record<'ring' | 'pitot', TrendPoint[]>
-  anemometer: Anemometer
+  anemometer?: Anemometer
   at: number
   seconds: number
   connected: boolean
@@ -368,7 +368,7 @@ function SpeedChart({
                 gap: 2000,
               }))
             : []),
-          ...(anemometer.showGraph
+          ...(anemometer?.showGraph
             ? [{ kind: 'anemometer', points: anemometer.points, gap: 5000 }]
             : []),
         ].map(({ kind, points: sourcePoints, gap }) => {
@@ -392,14 +392,14 @@ function SpeedChart({
             />
           )
         })}
-        {!connected && !(anemometer.showGraph && anemometer.current) && (
+        {!connected && !(anemometer?.showGraph && anemometer.current) && (
           <text
             x={(left + right) / 2}
             y={(top + bottom) / 2}
             textAnchor="middle"
             className="chart-message"
           >
-            {anemometer.showGraph ? 'Waiting for anemometer readings' : 'DAQ disconnected'}
+            {anemometer?.showGraph ? 'Waiting for anemometer readings' : 'DAQ disconnected'}
           </text>
         )}
         <text x={(left + right) / 2} y={height - 6} textAnchor="middle">
