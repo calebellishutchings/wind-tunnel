@@ -1,4 +1,5 @@
 import { channelLabel } from '../../../shared/model'
+import type { Anemometer } from './Anemometer'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { CirclePlay, Square, Settings, Download } from 'lucide-react'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
@@ -30,6 +31,7 @@ export function Home({
   settings,
   onSettings,
   speedHistory,
+  anemometer,
   enabled,
   start,
   stop,
@@ -41,6 +43,7 @@ export function Home({
   settings: OperatorSettings
   onSettings: (next: OperatorSettings) => void
   speedHistory: Record<'pitot' | 'ring', TrendPoint[]>
+  anemometer: Anemometer
   enabled: boolean
   start: () => void
   stop: () => void
@@ -180,7 +183,7 @@ export function Home({
             ))}
           </div>
         </header>
-        <div className="speed-readouts">
+        <div className={`speed-readouts ${anemometer.showGraph ? 'with-anemometer' : ''}`}>
           {(['ring', 'pitot'] as const).map((kind) => {
             const result = connected ? snapshotAirspeed(s, settings.sources[kind]) : null
             return (
@@ -196,11 +199,26 @@ export function Home({
               </div>
             )
           })}
+          {anemometer.showGraph && (
+            <div className="anemometer" title={anemometer.status}>
+              <strong>
+                <i />
+                Anemometer
+              </strong>
+              <div data-testid="anemometer-airspeed">
+                {format(
+                  anemometer.current ? speedIn(anemometer.current.speed_m_s, settings.unit) : null,
+                )}{' '}
+                <span>{settings.unit}</span>
+              </div>
+            </div>
+          )}
         </div>
         <div className="home-chart">
           <SpeedChart
             history={speedHistory}
-            at={s.at}
+            at={anemometer.showGraph ? Math.max(s.at, anemometer.now) : s.at}
+            anemometer={anemometer}
             seconds={seconds}
             connected={connected}
             unit={settings.unit}
@@ -229,12 +247,14 @@ export function Home({
 
 function SpeedChart({
   history,
+  anemometer,
   at,
   seconds,
   connected,
   unit,
 }: {
   history: Record<'ring' | 'pitot', TrendPoint[]>
+  anemometer: Anemometer
   at: number
   seconds: number
   connected: boolean
@@ -307,36 +327,46 @@ function SpeedChart({
           )
         })}
         <path d={`M${left} ${top} V${bottom} H${right}`} className="chart-axis" />
-        {connected &&
-          (['ring', 'pitot'] as const).map((kind) => {
-            let down = false
-            const points = history[kind].filter((p) => p.at >= at - seconds * 1000 && p.at <= at)
-            const path = points
-              .map((p, i) => {
-                if (p.value === null || (i > 0 && p.at - points[i - 1]!.at > 2000)) down = false
-                if (p.value === null) return ''
-                const segment = `${down ? 'L' : 'M'}${x(p.at).toFixed(2)},${y(speedIn(p.value, unit)).toFixed(2)}`
-                down = true
-                return segment
-              })
-              .join(' ')
-            return (
-              <path
-                key={kind}
-                d={path}
-                className={`speed-trace ${kind}`}
-                clipPath="url(#speed-clip)"
-              />
-            )
-          })}
-        {!connected && (
+        {[
+          ...(connected
+            ? (['ring', 'pitot'] as const).map((kind) => ({
+                kind,
+                points: history[kind],
+                gap: 2000,
+              }))
+            : []),
+          ...(anemometer.showGraph
+            ? [{ kind: 'anemometer', points: anemometer.points, gap: 5000 }]
+            : []),
+        ].map(({ kind, points: sourcePoints, gap }) => {
+          let down = false
+          const points = sourcePoints.filter((p) => p.at >= at - seconds * 1000 && p.at <= at)
+          const path = points
+            .map((p, i) => {
+              if (p.value === null || (i > 0 && p.at - points[i - 1]!.at > gap)) down = false
+              if (p.value === null) return ''
+              const segment = `${down ? 'L' : 'M'}${x(p.at).toFixed(2)},${y(speedIn(p.value, unit)).toFixed(2)}`
+              down = true
+              return segment
+            })
+            .join(' ')
+          return (
+            <path
+              key={kind}
+              d={path}
+              className={`speed-trace ${kind}`}
+              clipPath="url(#speed-clip)"
+            />
+          )
+        })}
+        {!connected && !(anemometer.showGraph && anemometer.current) && (
           <text
             x={(left + right) / 2}
             y={(top + bottom) / 2}
             textAnchor="middle"
             className="chart-message"
           >
-            DAQ disconnected
+            {anemometer.showGraph ? 'Waiting for anemometer readings' : 'DAQ disconnected'}
           </text>
         )}
         <text x={(left + right) / 2} y={height - 6} textAnchor="middle">

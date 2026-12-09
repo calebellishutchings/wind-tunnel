@@ -50,211 +50,6 @@
   font-size: 11px;
   line-height: 1.7;
 }
-.ut363-page {
-  display: grid;
-  gap: 16px;
-  width: min(1080px, 100%);
-  margin: 0 auto;
-}
-.ut363-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 2px 1px;
-}
-.ut363-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 7px;
-  color: #5d707c;
-  font-size: 12px;
-}
-.ut363-indicator {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: #93a0a8;
-}
-.ut363-indicator.live {
-  background: #1b9a77;
-  box-shadow: 0 0 0 4px #1b9a771c;
-}
-.ut363-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.ut363-download {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  border: 1px solid #dce2e7;
-  border-radius: 6px;
-  padding: 0 13px;
-  color: #344653;
-  background: white;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.ut363-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.7fr) minmax(380px, 1.3fr);
-  gap: 16px;
-}
-.ut363-card {
-  min-width: 0;
-  border: 1px solid #dce3e7;
-  border-radius: 12px;
-  padding: 22px;
-  background: white;
-  box-shadow: 0 4px 14px #2636440a;
-}
-.ut363-primary-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 275px;
-}
-.ut363-card-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: #526571;
-  font-size: 12px;
-  font-weight: 600;
-}
-.ut363-units {
-  display: inline-flex;
-  gap: 3px;
-  border: 1px solid #dce3e7;
-  border-radius: 7px;
-  padding: 3px;
-  background: #f5f7f8;
-}
-.ut363-units button {
-  border: 0;
-  padding: 5px 8px;
-  background: transparent;
-  color: #697b86;
-  font-size: 11px;
-}
-.ut363-units button.active {
-  background: #dff2ec;
-  color: #087e74;
-}
-.ut363-reading {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  margin: auto 0 8px;
-  color: #203c48;
-  font-variant-numeric: tabular-nums;
-}
-.ut363-reading strong {
-  font-size: clamp(58px, 9vw, 96px);
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -0.065em;
-}
-.ut363-reading span {
-  color: #71828d;
-  font-size: 17px;
-}
-.ut363-last {
-  font-size: 11px;
-}
-.ut363-chart-card {
-  display: flex;
-  flex-direction: column;
-}
-.ut363-chart {
-  display: grid;
-  min-height: 180px;
-  margin-top: 18px;
-  place-items: center;
-  color: #83939f;
-  font-size: 12px;
-}
-.ut363-chart svg {
-  display: block;
-  width: 100%;
-  height: 180px;
-  overflow: visible;
-}
-.ut363-gridline {
-  fill: none;
-  stroke: #e8eef0;
-  stroke-width: 1;
-}
-.ut363-chart .ut363-trace {
-  fill: none;
-  stroke: #138b78;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.ut363-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: auto;
-  border-top: 1px solid #e8eef0;
-  padding-top: 14px;
-}
-.ut363-stats div {
-  display: grid;
-  gap: 6px;
-}
-.ut363-stats div + div {
-  border-left: 1px solid #e8eef0;
-  padding-left: 14px;
-}
-.ut363-stats span {
-  color: #81919b;
-  font-size: 10px;
-}
-.ut363-stats strong {
-  color: #304652;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.ut363-note {
-  color: #7b8a94;
-  font-size: 11px;
-  line-height: 1.6;
-}
-@media (max-width: 760px) {
-  .ut363-grid {
-    grid-template-columns: 1fr;
-  }
-  .ut363-primary-card {
-    min-height: 220px;
-  }
-}
-@media (max-width: 520px) {
-  .ut363-toolbar,
-  .ut363-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .ut363-actions button,
-  .ut363-download {
-    justify-content: center;
-  }
-  .ut363-card {
-    padding: 17px;
-  }
-  .ut363-stats div + div {
-    padding-left: 8px;
-  }
-  .ut363-stats strong {
-    font-size: 12px;
-  }
-}
 * {
   box-sizing: border-box;
 }
@@ -1996,7 +1791,7 @@ p {
 }
 .console-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: 48px;
   flex: 0 0 48px;
   background: #d3d7de;
@@ -4033,4 +3828,43 @@ td {
   font-size: 12px;
   font-weight: 400;
   color: #6a7585;
+}
+
+.speed-readouts.with-anemometer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.speed-readouts.with-anemometer .ring {
+  grid-column: 1;
+  grid-row: 1;
+}
+.speed-readouts.with-anemometer .pitot {
+  grid-column: 3;
+  grid-row: 1;
+}
+.speed-readouts .anemometer {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+}
+.speed-readouts .anemometer strong {
+  justify-content: center;
+}
+.speed-readouts .anemometer i {
+  background: #8b5bc7;
+}
+.speed-readouts .anemometer [data-testid] {
+  color: #8b5bc7;
+}
+.speed-trace.anemometer {
+  stroke: #8b5bc7;
+}
+.anemometer-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #6a7585;
+  font-size: 12px;
+  margin: 14px 0;
 }

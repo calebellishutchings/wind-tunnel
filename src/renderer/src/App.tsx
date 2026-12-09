@@ -8,7 +8,6 @@ import {
   Settings,
   Link,
   Unlink,
-  Wind,
 } from 'lucide-react'
 import type { Action, Result, Snapshot } from '../../shared/model'
 import type { TrendPoint } from './TrendChart'
@@ -35,7 +34,7 @@ import type { PitotAction } from '../../shared/pitot'
 import { StingPage } from './views/Sting'
 import type { StingSample } from '../../domain/sting'
 import { recentTrendPoints } from '../../domain/trend-window'
-import { Ut363bt } from './views/Ut363bt'
+import { useAnemometer, AnemometerSettings } from './views/Anemometer'
 
 type Page =
   | 'Main'
@@ -47,16 +46,15 @@ type Page =
   | 'Calibration'
   | 'Sessions'
   | 'Hardware'
-  | 'Anemometer'
 const navigation: { name: Page; label: string; icon: typeof Activity }[] = [
   { name: 'Main', label: 'Home', icon: HomeIcon },
   { name: 'Pitot', label: 'Pitot', icon: ArrowRight },
   { name: 'Force Balance', label: 'Sting', icon: Scale },
   { name: 'Pressure graphs', label: 'Pressure Graphs', icon: Activity },
   { name: 'Pressure array', label: 'Pressure Array', icon: Grid2X2 },
-  { name: 'Anemometer', label: 'Anemometer', icon: Wind },
 ]
 export function App() {
+  const anemometer = useAnemometer()
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [startupError, setStartupError] = useState('')
   const [page, setPage] = useState<Page>('Main')
@@ -447,9 +445,7 @@ export function App() {
                     ? 'Pressure Array'
                     : page === 'Data Viewer'
                       ? 'Raw sensor viewer'
-                      : page === 'Anemometer'
-                        ? 'UT363BT Anemometer'
-                        : page}
+                      : page}
             </h1>
             <div>
               {page === 'Pitot' && (
@@ -468,24 +464,20 @@ export function App() {
                   run={run}
                 />
               )}
-              {page !== 'Anemometer' && (
-                <>
-                  <button
-                    aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
-                    onClick={openPageSettings}
-                  >
-                    <Settings size={18} />
-                    Settings
-                  </button>
-                  <button
-                    disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
-                    onClick={record}
-                  >
-                    <RecordIcon />
-                    {s.recording.active ? 'Stop recording' : 'Record data'}
-                  </button>
-                </>
-              )}
+              <button
+                aria-label={`${page === 'Force Balance' ? 'Sting' : page} settings`}
+                onClick={openPageSettings}
+              >
+                <Settings size={18} />
+                Settings
+              </button>
+              <button
+                disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
+                onClick={record}
+              >
+                <RecordIcon />
+                {s.recording.active ? 'Stop recording' : 'Record data'}
+              </button>
             </div>
           </div>
         )}
@@ -494,6 +486,7 @@ export function App() {
             snapshot={s}
             settings={settings}
             onSettings={onSettings}
+            anemometer={anemometer}
             speedHistory={speedHistory}
             enabled={enabled}
             start={() =>
@@ -549,7 +542,6 @@ export function App() {
         {page === 'Pressure array' && (
           <PressureArray snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
         )}
-        {page === 'Anemometer' && <Ut363bt />}
       </main>
       {(error || notice) && (
         <Toast
@@ -628,17 +620,22 @@ export function App() {
               <div ref={setPageSettingsHost} />
             ))}
           {settingsTab === 'Calibration' && (
-            <CalibrationPage
-              snapshot={s}
-              initialChannel={
-                modal === 'Page' && (page === 'Pitot' || page === 'Main')
-                  ? settings.sources.pitot
-                  : 'strain2'
-              }
-              act={act}
-              pending={pending || s.disconnecting || s.emergencyStopped}
-              reportError={setError}
-            />
+            <>
+              {modal === 'Page' && page === 'Main' && (
+                <AnemometerSettings meter={anemometer} unit={settings.unit} />
+              )}
+              <CalibrationPage
+                snapshot={s}
+                initialChannel={
+                  modal === 'Page' && (page === 'Pitot' || page === 'Main')
+                    ? settings.sources.pitot
+                    : 'strain2'
+                }
+                act={act}
+                pending={pending || s.disconnecting || s.emergencyStopped}
+                reportError={setError}
+              />
+            </>
           )}
           {settingsTab === 'Recordings' && <Sessions snapshot={s} run={run} />}
           {settingsTab === 'Data Viewer' && (
