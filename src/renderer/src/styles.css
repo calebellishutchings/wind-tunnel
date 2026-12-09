@@ -1876,7 +1876,6 @@ p {
 }
 .tunnel-inputs {
   padding: 20px 14px 12px;
-  border-top: 6px solid #fafafa;
 }
 .tunnel-inputs > label {
   display: block;
@@ -2091,7 +2090,7 @@ p {
   display: flex;
   justify-content: space-between;
   flex-shrink: 0;
-  margin: 8px 0;
+  margin: 0;
   padding: 12px 14px;
   background: #f4f5f7;
 }
@@ -3169,7 +3168,7 @@ td {
   gap: 10px;
   flex: 0 0 auto;
   padding: 12px 14px;
-  margin: 8px 0;
+  margin: 0;
   background: #f4f5f7;
 }
 .pitot-measurement-readouts > div:last-child {
@@ -3306,13 +3305,19 @@ td {
   font-size: 15px;
   font-weight: 600;
 }
+.sting-page-layout > .sting-graph-card > header {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 10px 14px;
+}
 .sting-force-readouts,
 .sting-raw-readouts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   flex: 0 0 auto;
-  margin: 8px 0;
+  margin: 0;
   padding: 12px 14px;
   background: #f4f5f7;
 }
@@ -3321,7 +3326,8 @@ td {
 }
 .sting-page-layout .sting-force-readouts,
 .sting-speed-card .speed-readouts {
-  min-height: 112px;
+  height: 114px;
+  min-height: 114px;
   align-items: center;
   align-content: center;
 }

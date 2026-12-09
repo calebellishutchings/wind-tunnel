@@ -7,13 +7,13 @@ import { Panel, QualityBadge, format } from '../components/ui'
 import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
 import { PressureTrend } from './Pressure'
-import { SpeedChart } from './Home'
 import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
 import type { AirspeedSources } from '../../../shared/operator'
 
 const legacyKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
 const key = `${legacyKey}-v2`
 const bridges = CHANNELS.filter((c) => c.bank === 2)
+const forceColors = { normal: '#c49a00', axial: '#d93636' }
 function loadAxes(): { normal: string; axial: string } {
   let selected = { normal: 'strain3', axial: 'strain2' }
   try {
@@ -68,7 +68,6 @@ export function StingPage({
   const [unit, setUnit] = useState<ForceUnit>('N')
   const [message, setMessage] = useState('')
   const [exporting, setExporting] = useState(false)
-  const [seconds, setSeconds] = useState(60)
   const [rawSelected, setRawSelected] = useState(bridges.map((c) => c.id))
   const [rawLayout, setRawLayout] = useState('overlay')
   const rawHistory = (
@@ -320,7 +319,7 @@ export function StingPage({
                 m = s.measurements[id],
                 value = orientedForce(measuredForce(m), axis)
               const label = i ? 'Axial' : 'Normal',
-                color = i ? '#407fd5' : '#009e88'
+                color = forceColors[axis]
               return (
                 <div key={axis} className="sting-force-readout">
                   <div className="sting-readout-label">
@@ -358,7 +357,7 @@ export function StingPage({
             series={(['normal', 'axial'] as const).map((axis, i) => ({
               id: axis,
               label: i ? 'Axial' : 'Normal',
-              color: i ? '#407fd5' : '#009e88',
+              color: forceColors[axis],
               points: (forceHistory[axes[axis]] ?? []).map((p) => ({
                 ...p,
                 value: p.value === null ? null : forceIn(orientedForce(p.value, axis)!, unit),
@@ -366,16 +365,9 @@ export function StingPage({
             }))}
           />
         </section>
-        <section className="sting-graph-card sting-speed-card speed-panel">
+        <section className="sting-graph-card sting-speed-card">
           <header>
             <h2>Wind speed</h2>
-            <div className="time-selector" aria-label="Sting wind speed history duration">
-              {[30, 60, 300].map((n) => (
-                <button key={n} aria-pressed={seconds === n} onClick={() => setSeconds(n)}>
-                  {n === 30 ? '30s' : n === 60 ? '1m' : '5m'}
-                </button>
-              ))}
-            </div>
           </header>
           <div className="speed-readouts">
             {(['ring', 'pitot'] as const).map((kind) => {
@@ -393,15 +385,19 @@ export function StingPage({
               )
             })}
           </div>
-          <div className="home-chart">
-            <SpeedChart
-              history={speedHistory}
-              at={s.at}
-              seconds={seconds}
-              connected={s.daq.state === 'connected'}
-              unit="mph"
-            />
-          </div>
+          <PressureTrend
+            unit="mph"
+            label="Pitot and central_ring wind speed history"
+            series={(['ring', 'pitot'] as const).map((kind) => ({
+              id: kind,
+              label: kind === 'ring' ? 'central_ring' : 'pitot',
+              color: kind === 'ring' ? '#009e88' : '#407fd5',
+              points: speedHistory[kind].map((p) => ({
+                ...p,
+                value: p.value === null ? null : speedIn(p.value, 'mph'),
+              })),
+            }))}
+          />
         </section>
       </div>
     </>
