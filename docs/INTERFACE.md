@@ -4,7 +4,7 @@ The three supplied references show connected/stopped, connected/running and disc
 
 ## Shared shell
 
-- Full-window layout flush with all viewport edges; charcoal (#30363f) header, turbine geometry traced from the supplied reference and Wind Tunnel title. No outer card, version footer or Emergency Stop button.
+- Full-window layout flush with all viewport edges; charcoal (#30363f) header, turbine geometry traced from the supplied reference and Wind Tunnel title. No outer card or version footer. The Home controls include the requested zero-output Emergency stop button.
 - Upper-right DAQ group: red disconnect icon when connected; green reconnect icon when disconnected; gear opens DAQ Settings.
 - Five equal gray tabs: Home, Pitot, Sting, Pressure Graphs, Pressure Array. Active tab has pale background, blue text and blue bottom border.
 - Gray workspace, thin cool-gray borders, 7px panel corners, Segoe UI typography, green ring trace and blue Pitot trace.
@@ -14,10 +14,10 @@ The three supplied references show connected/stopped, connected/running and disc
 ## Home geometry and states
 
 - Use compact desktop sizing: 64px header, 48px tabs, 12px workspace inset/gap, 220px control column and flexible chart. Flex/grid min-height zero keeps desktop Home inside the viewport at browser zoom as well as standard sizes. Only non-Home views and popup content scroll, using themed slim scrollbars.
-- Controls: gray title band, target numeric input with inline unit, pill slider, endpoint labels, green Start/red Stop, motor status and a full-width bordered settings button anchored at the bottom. The recording icon has an outer ring and a filled inner red circle.
-- Starting explicitly enables output; slider/input edits while stopped are previews. While enabled, changes send the latest target, one acknowledgment at a time. Stop cancels unsent updates and requests zero. No PID. Preserve the commissioned curve and 59% ceiling.
+- Controls: gray title band, target numeric input with inline unit, pill slider, endpoint labels, green Apply wind speed button when a valid edited target differs from the last applied target (otherwise gray), motor status and a full-width bordered settings button anchored at the bottom. Emergency stop sits above Settings, red while output is nonzero or applying and gray at zero. The recording icon has an outer ring and a filled inner red circle.
+- Slider and numeric edits are always drafts. Apply wind speed sends one explicit target and waits for acknowledgment. The numeric field immediately clamps to 70 mph (59% in backup mode). Emergency stop cancels pending targets, clears the draft and requests zero, including during an in-flight apply; there is no Start tunnel mode. No PID. Preserve the commissioned curve and 59% ceiling.
 - Chart: title band with 30s/1m/5m segmented selection, two live values, large gridded graph with time labels and unit sized by ResizeObserver in CSS pixels (equal horizontal/vertical scale, no stretched SVG text), footer with actual requested sample rate and Record data.
-- Disconnected: unavailable values are dashes, empty chart says DAQ disconnected, Start/record disabled, reconnect remains green/clickable.
+- Disconnected: unavailable values are dashes, empty chart says DAQ disconnected, Apply/stop/record disabled, reconnect remains green/clickable.
 - Home settings: sliding mph/percentage switch, speed units, pressure sources, temperature/acquisition, wind-curve maintenance, calibration and recording files. Pitot movement is only on Pitot.
 
 ## Compatibility and verification

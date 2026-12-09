@@ -1,7 +1,8 @@
 import { channelLabel } from '../../../shared/model'
 import type { Anemometer } from './Anemometer'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { CirclePlay, Square, Settings, Download } from 'lucide-react'
+import { Check, OctagonX, Settings, Download } from 'lucide-react'
+import type { FanTarget } from '../../../domain/live-fan'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
 import type { OperatorSettings } from '../../../shared/operator'
 import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
@@ -32,8 +33,10 @@ export function Home({
   onSettings,
   speedHistory,
   anemometer,
-  enabled,
-  start,
+  appliedTarget,
+  applying,
+  stopping,
+  apply,
   stop,
   pending,
   openSettings,
@@ -44,8 +47,10 @@ export function Home({
   onSettings: (next: OperatorSettings) => void
   speedHistory: Record<'pitot' | 'ring', TrendPoint[]>
   anemometer: Anemometer
-  enabled: boolean
-  start: () => void
+  appliedTarget: FanTarget | null
+  applying: boolean
+  stopping: boolean
+  apply: () => void
   stop: () => void
   pending: boolean
   openSettings: () => void
@@ -72,6 +77,11 @@ export function Home({
       })
   }
   const confirmed = s.fan.confirmedMillivolts
+  const outputActive = applying || s.fan.requestedMillivolts > 0 || (confirmed ?? 0) > 0
+  const changed = appliedTarget
+    ? appliedTarget.mode !== settings.fanMode || Math.abs(value - appliedTarget.value) > 0.00001
+    : value !== 0 || outputActive
+  const validInput = draft.trim() !== '' && Number.isFinite(Number(draft))
   return (
     <div className="home-layout">
       <section className="tunnel-controls">
@@ -95,8 +105,12 @@ export function Home({
                 setDraft(value.toFixed(1))
               }}
               onChange={(e) => {
-                setDraft(e.target.value)
-                change(e.target.valueAsNumber)
+                const n = e.currentTarget.valueAsNumber
+                const bounded = Math.max(0, Math.min(max, n))
+                setDraft(
+                  Number.isFinite(n) && n !== bounded ? String(bounded) : e.currentTarget.value,
+                )
+                change(bounded)
               }}
             />
             <span>{unit}</span>
@@ -119,18 +133,23 @@ export function Home({
             </span>
           </div>
           <button
-            className={`tunnel-toggle ${enabled ? 'stop-tunnel' : 'start-tunnel'}`}
+            className="tunnel-toggle start-tunnel"
             disabled={
-              !enabled &&
-              (blocked || pending || !!invalid || value === 0 || s.fan.status !== 'confirmed')
+              blocked ||
+              pending ||
+              applying ||
+              !!invalid ||
+              !validInput ||
+              !changed ||
+              s.fan.status !== 'confirmed'
             }
             title={
               invalid || 'Sets the DAQ fan reference. Use the physical VFD controls as required.'
             }
-            onClick={enabled ? stop : start}
+            onClick={apply}
           >
-            {enabled ? <Square size={17} /> : <CirclePlay size={17} />}
-            {enabled ? 'Stop tunnel' : 'Start tunnel'}
+            <Check size={17} />
+            {applying ? 'Applying…' : 'Apply wind speed'}
           </button>
           {invalid && (
             <p className="target-warning" role="status">
@@ -160,7 +179,15 @@ export function Home({
           </small>
         </div>
         <div className="control-settings-footer">
-          {' '}
+          <button
+            className="tunnel-toggle stop-tunnel"
+            disabled={!connected || s.disconnecting || stopping || !outputActive}
+            title="Immediately request zero fan output and cancel pending speed changes."
+            onClick={stop}
+          >
+            <OctagonX size={17} />
+            {stopping ? 'Stopping…' : 'Emergency stop'}
+          </button>
           <button
             className="home-settings-button"
             aria-label="Home settings"

@@ -17,7 +17,7 @@ import { Home, HomeSettings, RecordIcon, targetError } from './views/Home'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Toast } from './components/Toast'
 import { Turbine } from './components/Turbine'
-import { LiveFan } from '../../domain/live-fan'
+import { LiveFan, type FanTarget } from '../../domain/live-fan'
 import { PressureTareControls } from './components/PressureTareControls'
 import { isDaqPort, preferredDaqPath } from '../../shared/daq-device'
 import { AcquisitionPanel } from './views/AcquisitionPanel'
@@ -63,18 +63,27 @@ export function App() {
   const [modal, setModal] = useState<'DAQ' | 'Page' | null>(null)
   const [pageSettingsHost, setPageSettingsHost] = useState<HTMLDivElement | null>(null)
   const [settingsTab, setSettingsTab] = useState('General')
-  const [enabled, setEnabled] = useState(false)
+  const [appliedTarget, setAppliedTarget] = useState<FanTarget | null>(null)
+  const [applying, setApplying] = useState(false)
+  const applyGeneration = useRef(0)
   const [stopping, setStopping] = useState(false)
   const autoAttempted = useRef(false)
   const [live] = useState(
     () =>
       new LiveFan(
         async (target) => {
-          const result =
-            target.mode === 'mph'
-              ? await window.tunnel.windAct({ type: 'fan-speed', mph: target.value })
-              : await window.tunnel.act({ type: 'fan-output', percent: target.value })
-          if (!result.ok) throw Error(result.error)
+          const generation = applyGeneration.current
+          setApplying(true)
+          try {
+            const result =
+              target.mode === 'mph'
+                ? await window.tunnel.windAct({ type: 'fan-speed', mph: target.value })
+                : await window.tunnel.act({ type: 'fan-output', percent: target.value })
+            if (!result.ok) throw Error(result.error)
+            if (generation === applyGeneration.current) setAppliedTarget(target)
+          } finally {
+            setApplying(false)
+          }
         },
         async () => {
           setStopping(true)
@@ -85,7 +94,12 @@ export function App() {
             setStopping(false)
           }
         },
-        setEnabled,
+        (active) => {
+          if (!active) {
+            applyGeneration.current++
+            setAppliedTarget(null)
+          }
+        },
         (e) => setError(String(e)),
       ),
   )
@@ -121,23 +135,14 @@ export function App() {
       setSpeedHistory({ pitot: [], ring: [] })
       speedSeq.current = {}
     }
-    if (snapshot && enabled) {
-      if (next.fanMode !== settings.fanMode) return
-      const changed =
-        next.requestedMph !== settings.requestedMph ||
-        next.requestedPercent !== settings.requestedPercent
-      if (changed) {
-        const issue = targetError(snapshot, next)
-        if (issue) {
-          setError(issue)
-          return
-        }
-        live.update({
-          mode: next.fanMode,
-          value: next.fanMode === 'mph' ? next.requestedMph : next.requestedPercent,
-        })
-      }
-    }
+    if (
+      snapshot &&
+      next.fanMode !== settings.fanMode &&
+      (applying ||
+        snapshot.fan.requestedMillivolts > 0 ||
+        (snapshot.fan.confirmedMillivolts ?? 0) > 0)
+    )
+      return
     sourcesRef.current = next.sources
     setSettings(next)
   }
@@ -488,15 +493,25 @@ export function App() {
             onSettings={onSettings}
             anemometer={anemometer}
             speedHistory={speedHistory}
-            enabled={enabled}
-            start={() =>
+            appliedTarget={appliedTarget}
+            applying={applying}
+            stopping={stopping}
+            apply={() => {
+              const issue = targetError(s, settings)
+              if (issue) {
+                setError(issue)
+                return
+              }
               live.start({
                 mode: settings.fanMode,
                 value:
                   settings.fanMode === 'mph' ? settings.requestedMph : settings.requestedPercent,
               })
-            }
-            stop={() => void live.stop()}
+            }}
+            stop={() => {
+              setSettings((old) => ({ ...old, requestedMph: 0, requestedPercent: 0 }))
+              void live.stop()
+            }}
             pending={pending || stopping}
             openSettings={openPageSettings}
             record={record}
@@ -612,7 +627,11 @@ export function App() {
                   act={act}
                   run={run}
                   pending={pending}
-                  enabled={enabled}
+                  enabled={
+                    applying ||
+                    s.fan.requestedMillivolts > 0 ||
+                    (s.fan.confirmedMillivolts ?? 0) > 0
+                  }
                 />
                 <div ref={setPageSettingsHost} />
               </>
