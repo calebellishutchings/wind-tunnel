@@ -2693,6 +2693,7 @@ td {
 }
 .pressure-array-chart > header,
 .pressure-array-values > header,
+.pressure-array-wind > h3,
 .pressure-source-card > header {
   padding: 12px 14px;
   flex: 0 0 auto;
@@ -2701,6 +2702,7 @@ td {
 }
 .pressure-array-chart h2,
 .pressure-array-values h2,
+.pressure-array-wind > h3,
 .pressure-source-card h2 {
   margin: 0;
   font-size: 15px;
@@ -2708,16 +2710,7 @@ td {
 }
 .pressure-array-wind {
   flex: 0 0 auto;
-  border-top: 1px solid #c4cbd5;
   border-bottom: 1px solid #c4cbd5;
-}
-.pressure-array-wind h3 {
-  margin: 0;
-  padding: 8px 14px;
-  background: #d3d7de;
-  border-bottom: 1px solid #c4cbd5;
-  font-size: 13px;
-  font-weight: 600;
 }
 .pressure-array-wind .speed-readouts {
   padding: 10px 14px;
@@ -2783,7 +2776,10 @@ td {
 .pressure-current {
   font-size: 25px;
   font-weight: 600;
-  margin-top: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  flex: 0 0 auto;
+  background: #f4f5f7;
   font-variant-numeric: tabular-nums;
 }
 .pressure-current > span {

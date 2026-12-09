@@ -57,16 +57,16 @@ export function PressureGraphs({
             <section className="pressure-source-card" key={id}>
               <header>
                 <h2>{channelLabel(id)}</h2>
-                <div
-                  className="pressure-current"
-                  data-testid={`pressure-value-${channelLabel(id)}`}
-                  style={{ color: ['#687b91', '#407fd5', '#009e88'][i] }}
-                  title={m?.quality ?? 'missing'}
-                >
-                  {m?.rawSpecial ?? format(valid(m), id === 'abs_pressure' ? 3 : 2)}{' '}
-                  <span>{m?.unit ?? channel.unit}</span>
-                </div>
               </header>
+              <div
+                className="pressure-current"
+                data-testid={`pressure-value-${channelLabel(id)}`}
+                style={{ color: ['#687b91', '#407fd5', '#009e88'][i] }}
+                title={m?.quality ?? 'missing'}
+              >
+                {m?.rawSpecial ?? format(valid(m), id === 'abs_pressure' ? 3 : 2)}{' '}
+                <span>{m?.unit ?? channel.unit}</span>
+              </div>
               <PressureTrend
                 unit={channel.unit}
                 label={`${channelLabel(id)} pressure history`}
