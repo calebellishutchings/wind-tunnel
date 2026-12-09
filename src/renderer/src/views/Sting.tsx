@@ -8,7 +8,8 @@ import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
 import { PressureTrend } from './Pressure'
 
-const key = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
+const legacyKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
+const key = `${legacyKey}-v2`
 const rawViewKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-show-raw`
 const bridges = CHANNELS.filter((c) => c.bank === 2)
 function loadRawView(): boolean {
@@ -19,20 +20,29 @@ function loadRawView(): boolean {
   }
 }
 function loadAxes(): { normal: string; axial: string } {
+  let selected = { normal: 'strain3', axial: 'strain2' }
   try {
-    const axes = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (
-      axes &&
-      /^strain[1-4]$/.test(axes.normal) &&
-      /^strain[1-4]$/.test(axes.axial) &&
-      axes.normal !== axes.axial
-    )
-      return axes
+    for (const storageKey of [key, legacyKey]) {
+      const axes = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+      if (
+        axes &&
+        /^strain[1-4]$/.test(axes.normal) &&
+        /^strain[1-4]$/.test(axes.axial) &&
+        axes.normal !== axes.axial
+      ) {
+        if (storageKey === key) return axes
+        selected = { normal: axes.axial, axial: axes.normal }
+        break
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(selected))
   } catch {
-    /* Use the installation VI defaults if storage is unavailable. */
+    /* Use the corrected wiring if storage is unavailable. */
   }
-  return { normal: 'strain2', axial: 'strain3' }
+  return selected
 }
+const orientedForce = (value: number | null, axis: 'normal' | 'axial') =>
+  value === null ? null : axis === 'normal' ? -value : value
 export function StingPage({
   snapshot: s,
   history,
@@ -93,7 +103,7 @@ export function StingPage({
         at: s.at,
         normalChannel: axes.normal,
         axialChannel: axes.axial,
-        normalN: measuredForce(normal),
+        normalN: orientedForce(measuredForce(normal), 'normal'),
         axialN: measuredForce(axial),
         normalRaw: normal.raw,
         axialRaw: axial.raw,
@@ -120,17 +130,15 @@ export function StingPage({
     <div className="sting-settings">
       <Panel title="Sting measurements" subtitle="Live bridge readings · normal and axial force">
         <p className="help-text">
-          The installation LabVIEW VI uses Normal = Bridge 2 and Axial = Bridge 3; its user manual
-          reverses these labels. Select the actual wiring below and verify with a known directional
-          load. The sting’s vertical position is manually adjusted; the DAQ reports bridge readings,
-          not height or position.
+          Normal uses Bridge 3 with its force direction inverted; axial uses Bridge 2. Raw bridge
+          counts are unchanged. The sting’s vertical position is manually adjusted.
         </p>
         <div className="button-pair">
           <button
             className="settings-advanced"
             disabled={pending}
             onClick={() => {
-              choose('strain2', 'strain3')
+              choose('strain3', 'strain2')
               act({ type: 'sting-preset' })
             }}
           >
@@ -316,7 +324,7 @@ export function StingPage({
             {(['normal', 'axial'] as const).map((axis, i) => {
               const id = axes[axis],
                 m = s.measurements[id],
-                value = measuredForce(m)
+                value = orientedForce(measuredForce(m), axis)
               const label = i ? 'Axial' : 'Normal',
                 color = i ? '#407fd5' : '#009e88'
               return (
@@ -365,7 +373,7 @@ export function StingPage({
               color: i ? '#407fd5' : '#009e88',
               points: (forceHistory[axes[axis]] ?? []).map((p) => ({
                 ...p,
-                value: p.value === null ? null : forceIn(p.value, unit),
+                value: p.value === null ? null : forceIn(orientedForce(p.value, axis)!, unit),
               })),
             }))}
           />
