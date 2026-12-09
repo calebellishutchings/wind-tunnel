@@ -4,6 +4,15 @@ const channelId = z.string().refine((id) => CHANNELS.some((c) => c.id === id), '
 const finite = z.number().finite()
 export const actionSchema = z
   .discriminatedUnion('type', [
+    z
+      .object({
+        type: z.literal('sting-tare'),
+        channels: z.tuple([
+          z.enum(['strain1', 'strain2', 'strain3', 'strain4']),
+          z.enum(['strain1', 'strain2', 'strain3', 'strain4']),
+        ]),
+      })
+      .strict(),
     z.object({ type: z.literal('pressure-tare'), scope: z.enum(['array', 'sources']) }).strict(),
     z.object({ type: z.literal('sting-preset') }).strict(),
     z.object({ type: z.literal('fan-output'), percent: finite.min(0).max(100) }).strict(),
@@ -39,6 +48,10 @@ export const actionSchema = z
       })
       .strict(),
   ])
+  .refine(
+    (action) => action.type !== 'sting-tare' || action.channels[0] !== action.channels[1],
+    'Normal and axial force must use different bridge channels.',
+  )
   .refine(
     (action) =>
       action.type !== 'calibrate' ||

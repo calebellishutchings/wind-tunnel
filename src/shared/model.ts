@@ -124,6 +124,7 @@ export interface FanState {
   error: string | null
 }
 export interface Snapshot {
+  stingTare?: Record<string, { ready: boolean; reason: string }>
   recovery?: import('./recovery').RecoverySnapshot
   pressureTare?: Record<'sources' | 'array', { ready: boolean; reason: string }>
   windSpeed?: WindSpeedState
@@ -154,6 +155,7 @@ export interface PortInfo {
   productId?: string
 }
 export type Action =
+  | { type: 'sting-tare'; channels: [string, string] }
   | { type: 'pressure-tare'; scope: 'array' | 'sources' }
   | { type: 'sting-preset' }
   | { type: 'fan-output'; percent: number }

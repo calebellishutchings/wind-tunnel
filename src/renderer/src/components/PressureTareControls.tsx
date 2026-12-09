@@ -6,13 +6,21 @@ export function PressureTareControls({
   scope,
   pending,
   run,
+  channels,
 }: {
   snapshot: Snapshot
-  scope: 'sources' | 'array'
+  scope: 'sources' | 'array' | 'sting'
+  channels?: [string, string]
   pending: boolean
   run: <T>(operation: () => Promise<Result<T>>, success?: string) => Promise<T | undefined>
 }) {
-  const status = s.pressureTare?.[scope] ?? {
+  const stingStatuses = channels?.map(
+    (id) => s.stingTare?.[id] ?? { ready: false, reason: 'Waiting for sting readings.' },
+  )
+  const status = (scope === 'sting'
+    ? (stingStatuses?.find((status) => !status.ready) ??
+      (stingStatuses?.length === 2 ? { ready: true, reason: '' } : undefined))
+    : s.pressureTare?.[scope]) ?? {
     ready: false,
     reason: 'Waiting for pressure readings.',
   }
@@ -40,7 +48,7 @@ export function PressureTareControls({
           onClick={() =>
             void run(
               () => window.tunnel.act({ type: 'fan-output', percent: 0 }),
-              'Fan zero acknowledged. Collect 3 steady seconds before taring pressure.',
+              `Fan zero acknowledged. Collect 3 seconds before taring ${scope === 'sting' ? 'the sting' : 'pressure'}.`,
             )
           }
         >
@@ -52,12 +60,19 @@ export function PressureTareControls({
         aria-describedby={status.ready ? undefined : 'pressure-tare-status'}
         title={
           status.reason ||
-          'Subtract the average of the previous 3 seconds of steady pressure readings'
+          `Subtract the average of the previous 3 seconds of ${scope === 'sting' ? 'both force channels' : 'steady pressure readings'}`
         }
         onClick={() =>
           void run(
-            () => window.tunnel.act({ type: 'pressure-tare', scope }),
-            'Pressure tare applied from the previous 3 steady seconds.',
+            () =>
+              window.tunnel.act(
+                scope === 'sting'
+                  ? { type: 'sting-tare', channels: channels! }
+                  : { type: 'pressure-tare', scope },
+              ),
+            scope === 'sting'
+              ? 'Normal and axial force tared together from the previous 3 seconds.'
+              : 'Pressure tare applied from the previous 3 steady seconds.',
           )
         }
       >

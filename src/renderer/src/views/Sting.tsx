@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { RotateCcw } from 'lucide-react'
 import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
 import { forceIn, measuredForce, type ForceUnit } from '../../../domain/sting'
-import { Panel, QualityBadge, format } from '../components/ui'
+import { Panel, format } from '../components/ui'
 import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
 import { PressureTrend } from './Pressure'
@@ -39,6 +38,8 @@ export function loadAxes(): { normal: string; axial: string } {
 const orientedForce = (value: number | null, axis: 'normal' | 'axial') =>
   value === null ? null : axis === 'normal' ? -value : value
 export function StingPage({
+  axes,
+  onAxes,
   snapshot: s,
   history,
   forceHistory,
@@ -48,6 +49,8 @@ export function StingPage({
   pending,
   settingsHost,
 }: {
+  axes: { normal: string; axial: string }
+  onAxes: (axes: { normal: string; axial: string }) => void
   settingsHost?: HTMLElement | null
   snapshot: Snapshot
   history: Record<string, TrendPoint[]>
@@ -57,7 +60,6 @@ export function StingPage({
   act: (action: Action) => unknown
   pending: boolean
 }) {
-  const [axes, setAxes] = useState(loadAxes)
   useEffect(() => {
     window.tunnel.setRecoverySources?.('sting', [axes.normal, axes.axial])
   }, [axes.normal, axes.axial])
@@ -69,7 +71,7 @@ export function StingPage({
     <StingRawHistory snapshot={s} history={history} selected={rawSelected} layout={rawLayout} />
   )
   const choose = (normal: string, axial: string) => {
-    setAxes({ normal, axial })
+    onAxes({ normal, axial })
     try {
       localStorage.setItem(key, JSON.stringify({ normal, axial }))
     } catch {
@@ -222,7 +224,7 @@ export function StingPage({
               calibration.
             </p>
           )}
-          <div className="sting-force-readouts">
+          <div className="sting-force-readouts live-readout-band">
             {(['normal', 'axial'] as const).map((axis, i) => {
               const id = axes[axis],
                 m = s.measurements[id],
@@ -236,25 +238,14 @@ export function StingPage({
                       <i style={{ background: color }} />
                       {label} force
                     </strong>
-                    <button
-                      disabled={pending || s.disconnecting || value === null}
-                      aria-label={`Tare ${label.toLowerCase()} force`}
-                      title={`Tare ${label.toLowerCase()} force`}
-                      onClick={() => act({ type: 'tare', channelId: id })}
-                    >
-                      <RotateCcw size={13} /> Tare
-                    </button>
                   </div>
                   <div
-                    className="sting-force-value"
+                    className="sting-force-value live-reading-value"
                     data-testid={`sting-${axis}`}
                     style={{ color }}
                     title={`${id} · calibration version ${m?.calibrationVersion ?? 0}${m?.unit !== 'N' ? ' · force calibration required' : ''}`}
                   >
                     {format(value === null ? null : forceIn(value, unit), 3)} <span>{unit}</span>
-                  </div>
-                  <div className="sting-readout-detail" title="Reading quality">
-                    <QualityBadge quality={m?.quality ?? 'missing'} />
                   </div>
                 </div>
               )
@@ -278,7 +269,7 @@ export function StingPage({
           <header>
             <h2>Wind speed</h2>
           </header>
-          <div className="speed-readouts">
+          <div className="speed-readouts live-readout-band">
             {(['ring', 'pitot'] as const).map((kind) => {
               const result = s.daq.state === 'connected' ? snapshotAirspeed(s, sources[kind]) : null
               return (
@@ -287,7 +278,7 @@ export function StingPage({
                     <i />
                     {kind === 'ring' ? 'central_ring' : 'pitot'}
                   </strong>
-                  <div data-testid={`sting-${kind}-airspeed`}>
+                  <div className="live-reading-value" data-testid={`sting-${kind}-airspeed`}>
                     {format(result ? speedIn(result.speed, 'mph') : null)} <span>mph</span>
                   </div>
                 </div>

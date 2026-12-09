@@ -59,13 +59,15 @@ export function PressureGraphs({
                 <h2>{channelLabel(id)}</h2>
               </header>
               <div
-                className="pressure-current"
+                className="pressure-current live-readout-band"
                 data-testid={`pressure-value-${channelLabel(id)}`}
                 style={{ color: ['#687b91', '#407fd5', '#009e88'][i] }}
                 title={m?.quality ?? 'missing'}
               >
-                {m?.rawSpecial ?? format(valid(m), id === 'abs_pressure' ? 3 : 2)}{' '}
-                <span>{m?.unit ?? channel.unit}</span>
+                <div className="live-reading-value">
+                  {m?.rawSpecial ?? format(valid(m), id === 'abs_pressure' ? 3 : 2)}{' '}
+                  <span>{m?.unit ?? channel.unit}</span>
+                </div>
               </div>
               <PressureTrend
                 unit={channel.unit}
@@ -168,7 +170,7 @@ export function PressureArray({
         <section className="pressure-array-values">
           <section className="pressure-array-wind" aria-label="Wind speed readings">
             <h3>Wind speed</h3>
-            <div className="speed-readouts">
+            <div className="speed-readouts live-readout-band">
               {(['ring', 'pitot'] as const).map((kind) => {
                 const result =
                   s.daq.state === 'connected' ? snapshotAirspeed(s, sources[kind]) : null
@@ -178,7 +180,7 @@ export function PressureArray({
                       <i />
                       {kind === 'ring' ? 'central_ring' : 'pitot'}
                     </strong>
-                    <div data-testid={`array-${kind}-airspeed`}>
+                    <div className="live-reading-value" data-testid={`array-${kind}-airspeed`}>
                       {format(result ? speedIn(result.speed, 'mph') : null)} <span>mph</span>
                     </div>
                   </div>

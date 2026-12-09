@@ -3901,6 +3901,50 @@ td {
   line-height: 1.5;
 }
 
+/* One shared size for every main-page live measurement band, at every viewport. */
+.console-shell {
+  --live-band-height: 76px;
+  --live-value-size: 24px;
+  --live-label-size: 13px;
+}
+.console-shell .live-readout-band {
+  box-sizing: border-box;
+  flex: 0 0 var(--live-band-height);
+  height: var(--live-band-height);
+  min-height: var(--live-band-height);
+  max-height: var(--live-band-height);
+  margin: 0;
+  padding: 12px 14px;
+  align-items: center;
+  align-content: center;
+  background: #f4f5f7;
+}
+.console-shell .live-readout-band strong {
+  font-size: var(--live-label-size);
+  line-height: 16px;
+  font-weight: 600;
+  color: #576271;
+}
+.console-shell .live-readout-band .live-reading-value {
+  margin-top: 5px;
+  font-size: var(--live-value-size);
+  line-height: 29px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.console-shell .live-readout-band .live-reading-value > span {
+  font-size: var(--live-label-size);
+  line-height: 16px;
+  font-weight: 400;
+  color: #647084;
+}
+.console-shell .pressure-current.live-readout-band {
+  display: flex;
+}
+.console-shell .pressure-current .live-reading-value {
+  margin-top: 0;
+}
+
 .recording-length-input {
   display: flex;
   align-items: center;

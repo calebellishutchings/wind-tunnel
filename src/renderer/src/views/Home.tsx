@@ -220,7 +220,9 @@ export function Home({
             ))}
           </div>
         </header>
-        <div className={`speed-readouts ${anemometer.showGraph ? 'with-anemometer' : ''}`}>
+        <div
+          className={`speed-readouts live-readout-band ${anemometer.showGraph ? 'with-anemometer' : ''}`}
+        >
           {(['ring', 'pitot'] as const).map((kind) => {
             const result = connected ? snapshotAirspeed(s, settings.sources[kind]) : null
             return (
@@ -229,7 +231,7 @@ export function Home({
                   <i />
                   {kind === 'ring' ? 'central_ring' : 'pitot'}
                 </strong>
-                <div data-testid={`${kind}-airspeed`}>
+                <div className="live-reading-value" data-testid={`${kind}-airspeed`}>
                   {format(result ? speedIn(result.speed, settings.unit) : null)}{' '}
                   <span>{settings.unit}</span>
                 </div>
@@ -242,7 +244,7 @@ export function Home({
                 <i />
                 Anemometer
               </strong>
-              <div data-testid="anemometer-airspeed">
+              <div className="live-reading-value" data-testid="anemometer-airspeed">
                 {format(
                   anemometer.current ? speedIn(anemometer.current.speed_m_s, settings.unit) : null,
                 )}{' '}

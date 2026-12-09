@@ -32,7 +32,7 @@ import { CHANNELS } from '../../shared/model'
 import type { OperatorSettings } from '../../shared/operator'
 import { snapshotAirspeed } from '../../domain/measurements'
 import type { PitotAction } from '../../shared/pitot'
-import { StingPage } from './views/Sting'
+import { StingPage, loadAxes } from './views/Sting'
 import { recentTrendPoints } from '../../domain/trend-window'
 import { useAnemometer, AnemometerSettings } from './views/Anemometer'
 
@@ -58,6 +58,7 @@ export function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [startupError, setStartupError] = useState('')
   const [page, setPage] = useState<Page>('Main')
+  const [stingAxes, setStingAxes] = useState(loadAxes)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [modal, setModal] = useState<'DAQ' | 'Page' | null>(null)
@@ -474,10 +475,19 @@ export function App() {
                   resetTarget={() => setSettings((old) => ({ ...old, target: { x: 0, y: 0 } }))}
                 />
               )}
-              {(page === 'Pressure array' || page === 'Pressure graphs') && (
+              {(page === 'Pressure array' ||
+                page === 'Pressure graphs' ||
+                page === 'Force Balance') && (
                 <PressureTareControls
                   snapshot={s}
-                  scope={page === 'Pressure array' ? 'array' : 'sources'}
+                  scope={
+                    page === 'Force Balance'
+                      ? 'sting'
+                      : page === 'Pressure array'
+                        ? 'array'
+                        : 'sources'
+                  }
+                  channels={[stingAxes.normal, stingAxes.axial]}
                   pending={pending}
                   run={run}
                 />
@@ -549,6 +559,8 @@ export function App() {
         )}
         {page === 'Force Balance' && (
           <StingPage
+            axes={stingAxes}
+            onAxes={setStingAxes}
             snapshot={s}
             history={history}
             forceHistory={forceHistory}

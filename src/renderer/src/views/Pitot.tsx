@@ -205,17 +205,17 @@ export function PitotPage({
           <header>
             <h2>Pitot measurement</h2>
           </header>
-          <div className="pitot-measurement-readouts">
+          <div className="pitot-measurement-readouts live-readout-band">
             <div title={airspeedStatus(s, settings.sources.pitot)}>
               <strong>Wind speed</strong>
-              <div data-testid="pitot-measurement-speed">
+              <div className="live-reading-value" data-testid="pitot-measurement-speed">
                 {format(result ? speedIn(result.speed, settings.unit) : null)}{' '}
                 <span>{settings.unit}</span>
               </div>
             </div>
             <div title="Calibrated differential pressure">
               <strong>Pressure</strong>
-              <div data-testid="pitot-measurement-pressure">
+              <div className="live-reading-value" data-testid="pitot-measurement-pressure">
                 {pressure?.rawSpecial ??
                   format(pressure?.quality === 'good' ? pressure.value : null)}{' '}
                 <span>Pa</span>

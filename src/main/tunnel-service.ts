@@ -22,6 +22,7 @@ import { pitotActionSchema } from '../shared/pitot'
 import { calibrationSchema } from '../shared/calibration'
 import { PressureTare, PRESSURE_TARE_WINDOW_MS } from '../domain/pressure-tare'
 import { stingCalibration } from '../domain/sting'
+import { StingTare } from '../domain/sting-tare'
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 type PressureBaseline = {
@@ -52,6 +53,7 @@ export class TunnelService {
   private clock = new DeviceClock()
   private measurements: Record<string, Measurement> = {}
   private pressureTare = new PressureTare()
+  private stingTare = new StingTare()
   private lastGoodAtmosphere: Measurement | null = null
   private pressureSettlingUntil: number | null = null
   private calibrations: Record<string, Calibration> = {}
@@ -116,6 +118,12 @@ export class TunnelService {
       ]),
     )
     return structuredClone({
+      stingTare: Object.fromEntries(
+        CHANNELS.filter((c) => c.bank === 2).map((c) => [
+          c.id,
+          this.stingTareAvailability(c.id, now),
+        ]),
+      ),
       disconnecting: this.disconnecting,
       pitot: this.pitot.snapshot(),
       fan: this.fan.snapshot(),
@@ -201,6 +209,7 @@ export class TunnelService {
           this.clockFault = false
           this.lastGoodAtmosphere = null
           this.pressureTare.clearHistory()
+          this.stingTare.clear()
           for (const m of Object.values(this.measurements)) m.quality = 'stale'
           await this.transmit(acquisitionCommand(this.periodMs * 1000))
           this.acquisition = 'running'
@@ -232,6 +241,26 @@ export class TunnelService {
     else {
       try {
         this.pressureTare.average(ids, now, Math.min(1500, this.periodMs * 1.5 + 75))
+      } catch (error) {
+        reason = error instanceof Error ? error.message : String(error)
+      }
+    }
+    return { ready: !reason, reason }
+  }
+  private stingTareAvailability(id: string, now: number): { ready: boolean; reason: string } {
+    let reason = ''
+    if (this.daq.state !== 'connected' || this.disconnecting)
+      reason = 'Connect the DAQ before taring the sting.'
+    else if (this.emergencyStopped) reason = 'Reset the command stop before taring the sting.'
+    else if (this.acquisition !== 'running')
+      reason = 'Start acquisition and collect 3 seconds of sting readings.'
+    else if (!isFanZeroConfirmed(this.fan.snapshot()))
+      reason = 'Stop the tunnel and wait for confirmed zero fan output before taring the sting.'
+    else if (this.calibration(id).unit !== 'N')
+      reason = `${id}: force calibration in N is required before tare.`
+    else {
+      try {
+        this.stingTare.average([id], now, Math.min(1500, this.periodMs * 1.5 + 75))
       } catch (error) {
         reason = error instanceof Error ? error.message : String(error)
       }
@@ -281,6 +310,17 @@ export class TunnelService {
         const raw = packet.values[channel.index]!
         const calibration = this.calibration(channel.id)
         const baseValue = transform(raw, calibration)
+        if (
+          packet.bank === 2 &&
+          this.acquisition === 'running' &&
+          isFanZeroConfirmed(this.fan.snapshot())
+        )
+          this.stingTare.record(channel.id, {
+            at: receivedAt,
+            deviceMs: elapsedMicros / 1000,
+            raw: Number.isFinite(raw) ? raw : null,
+            version: calibration.version,
+          })
         const differential = channel.unit === 'Pa'
         if (collectPressure)
           this.pressureTare.record(channel.id, {
@@ -329,6 +369,26 @@ export class TunnelService {
     const action = actionSchema.parse(input)
     const requestedSource = this.sourceVersion
     let pressureBaseline: PressureBaseline | undefined
+    let stingBaseline: PressureBaseline | undefined
+    if (action.type === 'sting-tare') {
+      const at = Date.now()
+      for (const id of action.channels) {
+        const status = this.stingTareAvailability(id, at)
+        if (!status.ready) throw Error(status.reason)
+      }
+      stingBaseline = {
+        at,
+        offsets: this.stingTare.average(
+          action.channels,
+          at,
+          Math.min(1500, this.periodMs * 1.5 + 75),
+        ),
+        versions: Object.fromEntries(
+          action.channels.map((id) => [id, this.calibration(id).version]),
+        ),
+        generation: this.stingTare.generation,
+      }
+    }
     const ids =
       action.type === 'pressure-tare'
         ? action.scope === 'array'
@@ -388,14 +448,20 @@ export class TunnelService {
           throw new Error('DAQ connection changed; apply the fan percentage again')
         if (action.type === 'fan-output' && action.percent > 0 && revision !== this.fanRevision)
           throw new Error('Fan request superseded by a newer request or stop')
-        if (pressureBaseline && requestedSource !== this.sourceVersion)
-          throw Error('DAQ connection changed. Collect 3 seconds and retry pressure tare.')
-        await this.perform(action, pressureBaseline)
+        if ((pressureBaseline || stingBaseline) && requestedSource !== this.sourceVersion)
+          throw Error(
+            `DAQ connection changed. Collect 3 seconds and retry ${stingBaseline ? 'sting' : 'pressure'} tare.`,
+          )
+        await this.perform(action, pressureBaseline, stingBaseline)
       })
     this.actionQueue = operation
     return operation
   }
-  private async perform(action: Action, pressureBaseline?: PressureBaseline): Promise<void> {
+  private async perform(
+    action: Action,
+    pressureBaseline?: PressureBaseline,
+    stingBaseline?: PressureBaseline,
+  ): Promise<void> {
     const zeroOutput = action.type === 'fan-output' && action.percent === 0
     if (
       this.disconnecting &&
@@ -469,6 +535,7 @@ export class TunnelService {
         if (action.running && this.clockFault)
           throw new Error('Device clock fault. Restart the application to begin a new session.')
         this.pressureTare.clearHistory()
+        this.stingTare.clear()
         this.periodMs = action.periodMs
         if (!this.transport || this.daq.state !== 'connected')
           throw new Error('Connect a DAQ port from Hardware first')
@@ -540,6 +607,51 @@ export class TunnelService {
         )
         break
       }
+      case 'sting-tare': {
+        if (
+          !stingBaseline ||
+          !isFanZeroConfirmed(this.fan.snapshot()) ||
+          this.acquisition !== 'running' ||
+          stingBaseline.generation !== this.stingTare.generation ||
+          Object.entries(stingBaseline.versions).some(
+            ([id, version]) => this.calibration(id).version !== version,
+          )
+        )
+          throw Error(
+            'Fan output, acquisition or sting calibration changed. Collect 3 seconds and retry tare.',
+          )
+        const updates = action.channels.map((id) => {
+          const old = this.calibration(id)
+          return {
+            ...old,
+            offset: -stingBaseline.offsets[id]! * old.scale,
+            version: old.version + 1,
+          }
+        })
+        // Save both force offsets atomically; an invalid axis cannot partially tare the sting.
+        const next = {
+          ...this.calibrations,
+          ...Object.fromEntries(updates.map((c) => [c.channelId, c])),
+        }
+        await this.settings.save(next)
+        this.calibrations = next
+        this.stingTare.clear()
+        for (const calibration of updates) {
+          const m = this.measurements[calibration.channelId]
+          if (m)
+            this.measurements[calibration.channelId] = {
+              ...m,
+              value: m.raw === null ? null : transform(m.raw, calibration),
+              calibrationVersion: calibration.version,
+            }
+          this.recorder.append({ type: 'calibration', at: stingBaseline.at, calibration })
+        }
+        this.diagnostic(
+          'info',
+          'Normal and axial force tared together from the previous 3 seconds of bridge readings. Calibration gains and raw counts unchanged.',
+        )
+        break
+      }
       case 'sting-preset': {
         const updates = (['strain2', 'strain3'] as const).map((id) =>
           stingCalibration(id, this.calibration(id).version + 1),
@@ -548,6 +660,7 @@ export class TunnelService {
           ...this.calibrations,
           ...Object.fromEntries(updates.map((c) => [c.channelId, c])),
         })
+        this.stingTare.clear()
         for (const calibration of updates) {
           this.calibrations[calibration.channelId] = calibration
           this.recorder.append({ type: 'calibration', at: Date.now(), calibration })
@@ -582,6 +695,7 @@ export class TunnelService {
   }
   private setFanOutput(percent: number): Promise<void> {
     this.pressureTare.clearHistory()
+    this.stingTare.clear()
     return this.fan.setPercent(percent)
   }
   private async saveCalibration(calibration: Calibration): Promise<void> {
@@ -589,6 +703,7 @@ export class TunnelService {
     await this.settings.save(next)
     this.calibrations = next
     this.pressureTare.resetChannel(calibration.channelId)
+    if (calibration.channelId.startsWith('strain')) this.stingTare.clear()
     if (calibration.channelId === 'abs_pressure') this.lastGoodAtmosphere = null
     this.recorder.append({ type: 'calibration', at: Date.now(), calibration })
     this.diagnostic(
@@ -601,6 +716,7 @@ export class TunnelService {
   }
   private resetSource(): void {
     this.sourceVersion++
+    this.stingTare.clear()
     this.pressureTare = new PressureTare()
     this.acquisition = 'stopped'
     this.measurements = {}
@@ -663,6 +779,7 @@ export class TunnelService {
   }
   private markDisconnected(): void {
     this.pressureTare.clearHistory()
+    this.stingTare.clear()
     this.fan.reset()
     this.acquisition = 'stopped'
     for (const measurement of Object.values(this.measurements)) measurement.quality = 'stale'
@@ -723,6 +840,7 @@ export class TunnelService {
     if (preserveTare) {
       this.pressureTare = tare
       this.pressureTare.clearHistory()
+      this.stingTare.clear()
     }
     this.daq = { ...initialDaq(), state: 'connecting', path, baudRate }
     const transport = this.options.transportFactory?.() ?? new SerialDaqTransport()
