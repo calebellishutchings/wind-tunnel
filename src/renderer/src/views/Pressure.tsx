@@ -166,10 +166,6 @@ export function PressureArray({
       {settingsHost && createPortal(configuration, settingsHost)}
       <div className="pressure-array-layout">
         <section className="pressure-array-values">
-          <header>
-            <h2>Backpack differential pressures</h2>
-          </header>
-          <PressureGrid snapshot={s} />
           <section className="pressure-array-wind" aria-label="Wind speed readings">
             <h3>Wind speed</h3>
             <div className="speed-readouts">
@@ -190,6 +186,10 @@ export function PressureArray({
               })}
             </div>
           </section>
+          <header>
+            <h2>Backpack differential pressures</h2>
+          </header>
+          <PressureGrid snapshot={s} />
         </section>
         <section className="pressure-array-chart">
           <header>

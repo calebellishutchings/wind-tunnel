@@ -42,4 +42,4 @@ The Sting page always shows Normal/Axial force on the left and central_ring/Pito
 
 Live readout bands on Home, Pitot, Sting and raw bridge cards sit flush against their title headers, without white margin strips. Home retains its own 30s/1m/5m selector; Sting has no time selector and both of its graphs show 20 seconds.
 
-Pressure Array uses equal-width desktop panels. The left card has the same grey title band as the chart, a six-column/four-row backpack grid, and a compact separated Wind speed section with live central_ring/Pitot mph readings. It uses the same selected sources and airspeed calculations as Home; no additional graph or acquisition-rate change is introduced.
+Pressure Array uses equal-width desktop panels. The left card starts with a compact separated Wind speed section with live central_ring/Pitot mph readings, followed by the backpack title band and six-column/four-row pressure grid. The backpack title band matches the chart title bar. It uses the same selected sources and airspeed calculations as Home; no additional graph or acquisition-rate change is introduced.
