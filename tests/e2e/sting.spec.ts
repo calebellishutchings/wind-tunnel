@@ -40,8 +40,10 @@ test('sting raw inputs, LabVIEW curves, force units, tare, history, samples and 
     .toBe(2)
   await settings(page, 'General', 'Sting')
   await expect(
-    page.getByRole('heading', { name: 'Raw sting bridge history', exact: true }),
-  ).toBeVisible()
+    page
+      .getByRole('dialog')
+      .getByRole('heading', { name: 'Raw sting bridge history', exact: true }),
+  ).toHaveCount(0)
   await page.getByRole('button', { name: 'Sample sting', exact: true }).click()
   await expect(page.locator('.wind-points tbody tr')).toHaveCount(1)
   await closeSettings(page)
@@ -101,7 +103,6 @@ test('sting raw inputs, LabVIEW curves, force units, tare, history, samples and 
   }
   await verifyLayout(false)
   await settings(page, 'General', 'Sting')
-  await page.getByText('Advanced settings', { exact: true }).click()
   await page
     .getByRole('switch', { name: 'Show raw sting bridge history on page', exact: true })
     .check()
@@ -109,7 +110,6 @@ test('sting raw inputs, LabVIEW curves, force units, tare, history, samples and 
   await expect(page.locator('.sting-page-layout > .sting-graph-card')).toHaveCount(2)
   await verifyLayout(true)
   await settings(page, 'General', 'Sting')
-  await page.getByText('Advanced settings', { exact: true }).click()
   await page.getByLabel('Raw bridge graph layout', { exact: true }).selectOption('separate')
   await closeSettings(page)
   await expect(page.locator('.sting-raw-multiples .pressure-trend')).toHaveCount(4)
@@ -117,7 +117,6 @@ test('sting raw inputs, LabVIEW curves, force units, tare, history, samples and 
   await page.getByRole('button', { name: 'Sting', exact: true }).click()
   await expect(page.locator('.sting-page-layout > .sting-graph-card')).toHaveCount(2)
   await settings(page, 'General', 'Sting')
-  await page.getByText('Advanced settings', { exact: true }).click()
   await expect(
     page.getByRole('switch', { name: 'Show raw sting bridge history on page', exact: true }),
   ).toBeChecked()

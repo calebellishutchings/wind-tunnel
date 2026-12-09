@@ -127,6 +127,7 @@ export function StingPage({
         </p>
         <div className="button-pair">
           <button
+            className="settings-advanced"
             disabled={pending}
             onClick={() => {
               choose('strain2', 'strain3')
@@ -155,7 +156,7 @@ export function StingPage({
           you explicitly replace them.
         </p>
       </Panel>
-      <div className="mapping-fields">
+      <div className="settings-advanced mapping-fields">
         {(['normal', 'axial'] as const).map((axis) => (
           <label className="field" key={axis}>
             {axis === 'normal' ? 'Normal' : 'Axial'} bridge
@@ -182,8 +183,7 @@ export function StingPage({
           </label>
         ))}
       </div>
-      <details className="advanced-settings">
-        <summary>Advanced settings</summary>
+      <Panel title="On this page">
         <label className="setting-row sting-raw-toggle">
           Show raw sting bridge history on page
           <input
@@ -194,111 +194,114 @@ export function StingPage({
             onChange={(e) => changeRawView(e.target.checked)}
           />
         </label>
-        <label className="field">
-          Raw bridge graph layout
-          <select
-            aria-label="Raw bridge graph layout"
-            value={rawLayout}
-            onChange={(e) => setRawLayout(e.target.value)}
-          >
-            <option value="overlay">Overlay by unit</option>
-            <option value="separate">One plot per sensor</option>
-          </select>
-        </label>
-        <div className="sensor-toolbar">
-          <button onClick={() => setRawSelected(bridges.map((c) => c.id))}>All sensors</button>
-          <button onClick={() => setRawSelected([])}>Clear selection</button>
-          <span>{rawSelected.length} of 4 selected</span>
+        <div className="settings-advanced">
+          <label className="field">
+            Raw bridge graph layout
+            <select
+              aria-label="Raw bridge graph layout"
+              value={rawLayout}
+              onChange={(e) => setRawLayout(e.target.value)}
+            >
+              <option value="overlay">Overlay by unit</option>
+              <option value="separate">One plot per sensor</option>
+            </select>
+          </label>
+          <div className="sensor-toolbar">
+            <button onClick={() => setRawSelected(bridges.map((c) => c.id))}>All sensors</button>
+            <button onClick={() => setRawSelected([])}>Clear selection</button>
+            <span>{rawSelected.length} of 4 selected</span>
+          </div>
+          <div className="sensor-picker">
+            {bridges.map((c, i) => (
+              <label key={c.id} className={rawSelected.includes(c.id) ? 'selected' : ''}>
+                <input
+                  type="checkbox"
+                  aria-label={`Plot ${c.id}`}
+                  checked={rawSelected.includes(c.id)}
+                  onChange={() =>
+                    setRawSelected((old) =>
+                      old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id],
+                    )
+                  }
+                />
+                <i style={{ background: seriesColor(i) }} />
+                <span>
+                  {c.name}
+                  <small>{c.id}</small>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
-        <div className="sensor-picker">
-          {bridges.map((c, i) => (
-            <label key={c.id} className={rawSelected.includes(c.id) ? 'selected' : ''}>
-              <input
-                type="checkbox"
-                aria-label={`Plot ${c.id}`}
-                checked={rawSelected.includes(c.id)}
-                onChange={() =>
-                  setRawSelected((old) =>
-                    old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id],
-                  )
-                }
-              />
-              <i style={{ background: seriesColor(i) }} />
-              <span>
-                {c.name}
-                <small>{c.id}</small>
-              </span>
-            </label>
-          ))}
-        </div>
-      </details>
-      <Panel
-        title="Sting sampled data"
-        subtitle="LabVIEW-style point samples · up to 1000 rows · retained while navigating this visit"
-      >
-        <div className="button-pair">
-          <button
-            className="primary"
-            disabled={!fresh || pending || samples.length >= 1000}
-            onClick={sample}
-          >
-            Sample sting
-          </button>
-          <button disabled={!samples.length || exporting} onClick={() => void exportSamples()}>
-            Export sting CSV
-          </button>
-        </div>
-        <p role="status" aria-label="Sting sample status" className="help-text">
-          {message ||
-            `${samples.length} sampled rows. Use Record session for continuous acquisition and full raw-data export.`}
-        </p>
-        <div className="wind-points">
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Normal bridge</th>
-                <th>Normal ({unit})</th>
-                <th>Axial bridge</th>
-                <th>Axial ({unit})</th>
-                <th>Raw normal</th>
-                <th>Raw axial</th>
-              </tr>
-            </thead>
-            <tbody>
-              {samples.map((r, i) => (
-                <tr key={i}>
-                  <td>{new Date(r.at).toLocaleTimeString()}</td>
-                  <td>{r.normalChannel}</td>
-                  <td>{format(r.normalN === null ? null : forceIn(r.normalN, unit), 3)}</td>
-                  <td>{r.axialChannel}</td>
-                  <td>{format(r.axialN === null ? null : forceIn(r.axialN, unit), 3)}</td>
-                  <td>{format(r.normalRaw, 0)}</td>
-                  <td>{format(r.axialRaw, 0)}</td>
+      </Panel>
+      <div className="settings-advanced">
+        <Panel
+          title="Sting sampled data"
+          subtitle="LabVIEW-style point samples · up to 1000 rows · retained while navigating this visit"
+        >
+          <div className="button-pair">
+            <button
+              className="primary"
+              disabled={!fresh || pending || samples.length >= 1000}
+              onClick={sample}
+            >
+              Sample sting
+            </button>
+            <button disabled={!samples.length || exporting} onClick={() => void exportSamples()}>
+              Export sting CSV
+            </button>
+          </div>
+          <p role="status" aria-label="Sting sample status" className="help-text">
+            {message ||
+              `${samples.length} sampled rows. Use Record session for continuous acquisition and full raw-data export.`}
+          </p>
+          <div className="wind-points">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Normal bridge</th>
+                  <th>Normal ({unit})</th>
+                  <th>Axial bridge</th>
+                  <th>Axial ({unit})</th>
+                  <th>Raw normal</th>
+                  <th>Raw axial</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      <Panel
-        title="All sting bridge inputs"
-        subtitle="Four raw HX711 channels · counts are not strain or force units"
-      >
-        <div className="two-columns">
-          {CHANNELS.filter((c) => c.bank === 2).map((c) => (
-            <div key={c.id} className="detail-line">
-              <span>
-                {c.name} ({c.id}) · {s.measurements[c.id]?.quality ?? 'missing'}
-              </span>
-              <strong>
-                {s.measurements[c.id]?.rawSpecial ?? format(s.measurements[c.id]?.raw, 0)} counts
-              </strong>
-            </div>
-          ))}
-        </div>
-      </Panel>
-      {!showRaw && rawHistory}
+              </thead>
+              <tbody>
+                {samples.map((r, i) => (
+                  <tr key={i}>
+                    <td>{new Date(r.at).toLocaleTimeString()}</td>
+                    <td>{r.normalChannel}</td>
+                    <td>{format(r.normalN === null ? null : forceIn(r.normalN, unit), 3)}</td>
+                    <td>{r.axialChannel}</td>
+                    <td>{format(r.axialN === null ? null : forceIn(r.axialN, unit), 3)}</td>
+                    <td>{format(r.normalRaw, 0)}</td>
+                    <td>{format(r.axialRaw, 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+        <Panel
+          title="All sting bridge inputs"
+          subtitle="Four raw HX711 channels · counts are not strain or force units"
+        >
+          <div className="two-columns">
+            {CHANNELS.filter((c) => c.bank === 2).map((c) => (
+              <div key={c.id} className="detail-line">
+                <span>
+                  {c.name} ({c.id}) · {s.measurements[c.id]?.quality ?? 'missing'}
+                </span>
+                <strong>
+                  {s.measurements[c.id]?.rawSpecial ?? format(s.measurements[c.id]?.raw, 0)} counts
+                </strong>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
     </div>
   )
   return (

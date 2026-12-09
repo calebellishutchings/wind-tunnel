@@ -17,7 +17,7 @@ export function AcquisitionPanel({
   const blocked = pending || s.disconnecting || s.emergencyStopped || s.daq.state !== 'connected'
   return (
     <Panel
-      title="Data acquisition"
+      title="Acquisition"
       subtitle={
         s.emergencyStopped
           ? 'Outgoing commands blocked'
@@ -25,27 +25,36 @@ export function AcquisitionPanel({
       }
     >
       <label className="field">
-        Requested sample period
+        Sampling rate
         <select
           aria-label="Sample period"
           value={period}
           disabled={running || blocked}
+          title={
+            running
+              ? 'Stop acquisition in Advanced settings before changing the sampling rate.'
+              : blocked
+                ? 'Connect the DAQ to configure acquisition.'
+                : undefined
+          }
           onChange={(e) => setPeriod(Number(e.target.value))}
         >
-          <option value="100">100 ms · 10 Hz</option>
-          <option value="200">200 ms · 5 Hz</option>
-          <option value="500">500 ms · 2 Hz</option>
-          <option value="1000">1 s · 1 Hz</option>
+          <option value="100">10 Hz</option>
+          <option value="200">5 Hz</option>
+          <option value="500">2 Hz</option>
+          <option value="1000">1 Hz</option>
         </select>
       </label>
-      <button
-        className={running ? 'full stop-button' : 'primary full'}
-        disabled={blocked}
-        onClick={() => act({ type: 'acquisition', running: !running, periodMs: period })}
-      >
-        {running ? <Square size={15} /> : <Play size={15} />}{' '}
-        {running ? 'Stop acquisition' : 'Start acquisition'}
-      </button>
+      <div className="settings-advanced">
+        <button
+          className={running ? 'full stop-button' : 'primary full'}
+          disabled={blocked}
+          onClick={() => act({ type: 'acquisition', running: !running, periodMs: period })}
+        >
+          {running ? <Square size={15} /> : <Play size={15} />}{' '}
+          {running ? 'Stop acquisition' : 'Start acquisition'}
+        </button>
+      </div>
       <label className="field inline-field">
         Room temperature
         <span>
@@ -68,25 +77,27 @@ export function AcquisitionPanel({
       >
         Apply temperature
       </button>
-      <div className="detail-line">
-        <span>abs_pressure</span>
-        <strong data-testid="atmospheric-pressure">
+      <div className="settings-advanced">
+        <div className="detail-line">
+          <span>abs_pressure</span>
+          <strong data-testid="atmospheric-pressure">
+            {s.airspeedAtmosphere
+              ? `${s.airspeedAtmosphere.value?.toFixed(3)} kPa`
+              : 'Unavailable (no valid sample within 2 s)'}
+          </strong>
+        </div>
+        <p className="help-text">
+          Density input:{' '}
           {s.airspeedAtmosphere
-            ? `${s.airspeedAtmosphere.value?.toFixed(3)} kPa`
-            : 'Unavailable (no valid sample within 2 s)'}
-        </strong>
+            ? `${s.airspeedAtmosphere.value?.toFixed(3)} kPa · ${((s.at - s.airspeedAtmosphere.receivedAt) / 1000).toFixed(1)} s old`
+            : 'No valid sample within 2 s'}
+          . Latest raw input:{' '}
+          {s.measurements.abs_pressure?.rawSpecial ??
+            s.measurements.abs_pressure?.raw?.toFixed(3) ??
+            'unavailable'}
+          . Original values are preserved in raw graphs and recordings.
+        </p>
       </div>
-      <p className="help-text">
-        Density input:{' '}
-        {s.airspeedAtmosphere
-          ? `${s.airspeedAtmosphere.value?.toFixed(3)} kPa · ${((s.at - s.airspeedAtmosphere.receivedAt) / 1000).toFixed(1)} s old`
-          : 'No valid sample within 2 s'}
-        . Latest raw input:{' '}
-        {s.measurements.abs_pressure?.rawSpecial ??
-          s.measurements.abs_pressure?.raw?.toFixed(3) ??
-          'unavailable'}
-        . Original values are preserved in raw graphs and recordings.
-      </p>
     </Panel>
   )
 }

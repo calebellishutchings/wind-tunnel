@@ -378,7 +378,7 @@ export function HomeSettings({
   return (
     <>
       <Panel title="Display & controls">
-        <div className="setting-row">
+        <div className={windMaintenance ? 'setting-row' : 'settings-hidden'}>
           <span>Motor control</span>
           <button
             className={`sliding-switch ${settings.fanMode}`}
@@ -417,40 +417,44 @@ export function HomeSettings({
             <option>m/s</option>
           </select>
         </label>
-        {(['pitot', 'ring'] as const).map((kind) => (
-          <label key={kind} className="field">
-            {kind === 'pitot' ? 'pitot' : 'central_ring'} pressure source
-            <select
-              disabled={enabled}
-              aria-label={`${kind === 'ring' ? 'central_ring' : 'pitot'} pressure source`}
-              value={settings.sources[kind]}
-              onChange={(e) =>
-                onSettings({
-                  ...settings,
-                  sources: { ...settings.sources, [kind]: e.target.value },
-                })
-              }
-            >
-              {CHANNELS.filter((c) => c.unit === 'Pa').map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name === channelLabel(c.id) ? c.name : `${c.name} (${channelLabel(c.id)})`}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
+        <div className="settings-advanced">
+          {(['pitot', 'ring'] as const).map((kind) => (
+            <label key={kind} className="field">
+              {kind === 'pitot' ? 'pitot' : 'central_ring'} pressure source
+              <select
+                disabled={enabled}
+                aria-label={`${kind === 'ring' ? 'central_ring' : 'pitot'} pressure source`}
+                value={settings.sources[kind]}
+                onChange={(e) =>
+                  onSettings({
+                    ...settings,
+                    sources: { ...settings.sources, [kind]: e.target.value },
+                  })
+                }
+              >
+                {CHANNELS.filter((c) => c.unit === 'Pa').map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name === channelLabel(c.id) ? c.name : `${c.name} (${channelLabel(c.id)})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
       </Panel>
       <AcquisitionPanel snapshot={s} act={act} pending={pending || enabled} />
-      {windMaintenance && (
-        <WindCalibrationPanel snapshot={s} run={run} pending={pending || enabled} />
-      )}
-      <button
-        disabled={s.recording.active || !s.recording.path}
-        onClick={() => void run(() => window.tunnel.exportCsv(), 'CSV saved.')}
-      >
-        <Download size={17} />
-        Export CSV
-      </button>
+      <div className="settings-advanced">
+        {windMaintenance && (
+          <WindCalibrationPanel snapshot={s} run={run} pending={pending || enabled} />
+        )}
+        <button
+          disabled={s.recording.active || !s.recording.path}
+          onClick={() => void run(() => window.tunnel.exportCsv(), 'CSV saved.')}
+        >
+          <Download size={17} />
+          Export CSV
+        </button>
+      </div>
     </>
   )
 }

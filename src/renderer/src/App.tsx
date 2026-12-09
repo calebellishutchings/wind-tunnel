@@ -420,7 +420,7 @@ export function App() {
         ))}
       </nav>
       <main
-        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' ? 'pressure-workspace' : ''} ${page === 'Pitot' ? 'pitot-workspace' : ''} ${page === 'Force Balance' ? 'sting-workspace' : ''}`}
+        className={`console-workspace ${page === 'Main' ? 'is-home' : ''} ${page === 'Pressure graphs' || page === 'Pressure array' || page === 'Data Viewer' ? 'pressure-workspace' : ''} ${page === 'Pitot' ? 'pitot-workspace' : ''} ${page === 'Force Balance' ? 'sting-workspace' : ''}`}
       >
         {s.emergencyStopped && (
           <div role="alert" className="emergency-banner">
@@ -445,9 +445,11 @@ export function App() {
                   ? 'Pressure Graphs'
                   : page === 'Pressure array'
                     ? 'Pressure Array'
-                    : page === 'Anemometer'
-                      ? 'UT363BT Anemometer'
-                      : page}
+                    : page === 'Data Viewer'
+                      ? 'Raw sensor viewer'
+                      : page === 'Anemometer'
+                        ? 'UT363BT Anemometer'
+                        : page}
             </h1>
             <div>
               {page === 'Pitot' && (
@@ -534,15 +536,15 @@ export function App() {
           <PressureGraphs snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
         )}
         {page === 'Data Viewer' && (
-          <>
-            <ChannelTable snapshot={s} />
-            <SensorPlots
-              channels={CHANNELS}
-              history={history}
-              snapshot={s}
-              title="All raw sensor streams"
-            />
-          </>
+          <SensorPlots
+            consoleView
+            popupSettings
+            settingsHost={pageSettingsHost}
+            channels={CHANNELS}
+            history={history}
+            snapshot={s}
+            title="All raw sensor streams"
+          />
         )}
         {page === 'Pressure array' && (
           <PressureArray snapshot={s} history={pressureHistory} settingsHost={pageSettingsHost} />
@@ -565,11 +567,19 @@ export function App() {
           title={
             modal === 'DAQ'
               ? 'DAQ Settings'
-              : `${page === 'Main' ? 'Home' : page === 'Force Balance' ? 'Sting' : page} Settings`
+              : `${page === 'Main' ? 'Home' : page === 'Force Balance' ? 'Sting' : page === 'Pressure array' ? 'Pressure Array' : page === 'Pressure graphs' ? 'Pressure Graphs' : page} Settings`
           }
           onClose={() => setModal(null)}
+          onLevelChange={() => setSettingsTab('General')}
+          status={
+            modal === 'DAQ' ? (
+              <span className={s.daq.state === 'connected' ? 'connected' : ''}>
+                ● {s.daq.state === 'connected' ? 'Connected' : 'Disconnected'}
+              </span>
+            ) : undefined
+          }
         >
-          <div className="settings-tabs">
+          <div className="settings-tabs settings-advanced">
             {(modal === 'DAQ'
               ? ['General', 'Calibration', 'Recordings', 'Data Viewer']
               : ['General', 'Calibration', 'Recordings']
@@ -588,6 +598,17 @@ export function App() {
               <>
                 <Hardware snapshot={s} act={act} pending={pending || s.disconnecting} run={run} />
                 <AcquisitionPanel snapshot={s} act={act} pending={pending} />
+                <section className="settings-basic settings-viewer-link">
+                  <span>Other sensors</span>
+                  <button
+                    onClick={() => {
+                      setModal(null)
+                      setPage('Data Viewer')
+                    }}
+                  >
+                    Choose sensors to display
+                  </button>
+                </section>
               </>
             ) : page === 'Main' || page === 'Pitot' ? (
               <>
@@ -623,12 +644,15 @@ export function App() {
           {settingsTab === 'Data Viewer' && (
             <>
               <ChannelTable snapshot={s} />
-              <SensorPlots
-                channels={CHANNELS}
-                history={history}
-                snapshot={s}
-                title="All raw sensor streams"
-              />
+              <button
+                className="full"
+                onClick={() => {
+                  setModal(null)
+                  setPage('Data Viewer')
+                }}
+              >
+                Open raw sensor viewer
+              </button>
             </>
           )}
         </SettingsDialog>

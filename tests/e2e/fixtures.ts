@@ -247,10 +247,12 @@ export async function connectDaq(page: Page): Promise<void> {
     .poll(() => page.evaluate(() => window.tunnel.snapshot().then((s) => s.acquisition)))
     .toBe('running')
 }
-export async function settings(page: Page, tab = 'General', scope = 'DAQ') {
+export async function settings(page: Page, tab = 'General', scope = 'DAQ', advanced = true) {
   if (await page.getByRole('dialog').count())
     await page.getByRole('button', { name: 'Close settings' }).click()
   await page.getByRole('button', { name: `${scope} settings`, exact: true }).click()
+  if (advanced || tab !== 'General')
+    await page.getByRole('button', { name: 'Advanced settings', exact: true }).click()
   if (tab !== 'General')
     await page.getByRole('dialog').getByRole('button', { name: tab, exact: true }).click()
 }

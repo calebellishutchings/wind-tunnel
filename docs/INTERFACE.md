@@ -8,7 +8,7 @@ The three supplied references show connected/stopped, connected/running and disc
 - Upper-right DAQ group: red disconnect icon when connected; green reconnect icon when disconnected; gear opens DAQ Settings.
 - Five equal gray tabs: Home, Pitot, Sting, Pressure Graphs, Pressure Array. Active tab has pale background, blue text and blue bottom border.
 - Gray workspace, thin cool-gray borders, 7px panel corners, Segoe UI typography, green ring trace and blue Pitot trace.
-- Settings use modal dialogs with an X, backdrop dismissal, Escape and focus restoration. DAQ contains connection, acquisition, raw monitor and advanced baud/port setup. Each tab has its own settings, calibration and recording access; no original capability is removed.
+- Settings use compact white dialogs with grey headers, aligned control rows, section dividers and a fixed footer. Done, X, backdrop dismissal and Escape restore focus. Advanced settings opens the full connection, calibration, recording and diagnostic tools; Back to settings returns to the simple view. Display controls apply immediately, while device and calibration operations retain explicit action buttons. Menus contain no graph previews: the Sting raw-history switch shows its graph beside the force graph; pressure graph switches show or hide the corresponding on-page cards; DAQ’s sensor display button opens a dedicated raw sensor viewer with channel selection in its own settings.
 - Warnings appear as bottom-center rectangles, fade/slide down, and are retained in diagnostics. Different connection failure causes have different recovery text.
 
 ## Home geometry and states

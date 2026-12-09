@@ -120,16 +120,18 @@ export function PitotPage({
         createPortal(
           <>
             <PitotConnectionSettings snapshot={s} act={pitotAct} pending={pitotPending} />
-            <Panel
-              title="Pitot serial transcript"
-              subtitle="Controller traffic for this connection"
-            >
-              <pre className="pitot-transcript" aria-label="Pitot serial transcript">
-                {p.transcript
-                  .map((row) => `${row.direction.toUpperCase()} ${row.text}`)
-                  .join('\n') || 'No serial traffic'}
-              </pre>
-            </Panel>
+            <div className="settings-advanced">
+              <Panel
+                title="Pitot serial transcript"
+                subtitle="Controller traffic for this connection"
+              >
+                <pre className="pitot-transcript" aria-label="Pitot serial transcript">
+                  {p.transcript
+                    .map((row) => `${row.direction.toUpperCase()} ${row.text}`)
+                    .join('\n') || 'No serial traffic'}
+                </pre>
+              </Panel>
+            </div>
           </>,
           settingsHost,
         )}
@@ -254,7 +256,7 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
     <Panel
       title="Pitot connection"
       action={
-        <button disabled={pending} onClick={() => void discover()}>
+        <button className="settings-advanced" disabled={pending} onClick={() => void discover()}>
           <Plug size={15} />
           Scan ports
         </button>
@@ -264,39 +266,41 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
         <span>Controller</span>
         <strong>{s.pitot.path ?? (ports.length === 1 ? ports[0]!.path : 'Not connected')}</strong>
       </div>
-      <details className="advanced-settings">
-        <summary>Advanced connection settings</summary>
-        <p className="panel-note">
-          Previously authorized controllers are detected automatically. First-time USB permission
-          requires the browser’s device picker here. Pitot baud rate: 115200.
-        </p>
-        <div className="button-pair">
-          <button disabled={pending || connected} onClick={() => void choose()}>
-            <Plug size={15} />
-            Choose Pitot device
-          </button>
-          <button
-            disabled={pending || connected || !ports.length}
-            onClick={() => void act({ type: 'connect' })}
-          >
-            <HomeIcon size={15} />
-            Connect selected Pitot
-          </button>
-        </div>
-        {ports.map((port) => (
-          <div className="detail-line" key={port.path}>
-            <span>{port.path}</span>
-            <strong>
-              {port.vendorId}:{port.productId}
-            </strong>
-          </div>
-        ))}
-        {message && (
-          <p role="status" className="panel-note">
-            {message}
+      <div className="settings-advanced">
+        <details className="advanced-settings">
+          <summary>Advanced connection settings</summary>
+          <p className="panel-note">
+            Previously authorized controllers are detected automatically. First-time USB permission
+            requires the browser’s device picker here. Pitot baud rate: 115200.
           </p>
-        )}
-      </details>
+          <div className="button-pair">
+            <button disabled={pending || connected} onClick={() => void choose()}>
+              <Plug size={15} />
+              Choose Pitot device
+            </button>
+            <button
+              disabled={pending || connected || !ports.length}
+              onClick={() => void act({ type: 'connect' })}
+            >
+              <HomeIcon size={15} />
+              Connect selected Pitot
+            </button>
+          </div>
+          {ports.map((port) => (
+            <div className="detail-line" key={port.path}>
+              <span>{port.path}</span>
+              <strong>
+                {port.vendorId}:{port.productId}
+              </strong>
+            </div>
+          ))}
+          {message && (
+            <p role="status" className="panel-note">
+              {message}
+            </p>
+          )}
+        </details>
+      </div>
     </Panel>
   )
 }

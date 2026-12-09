@@ -18,24 +18,37 @@ export function PressureGraphs({
   settingsHost: HTMLElement | null
 }) {
   const ids = ['abs_pressure', 'press1', 'press2']
+  const [visible, setVisible] = useState(ids)
   return (
     <>
       {settingsHost &&
         createPortal(
-          <Panel title="Pressure channels">
+          <Panel title="On this page">
             {ids.map((id) => (
-              <div className="detail-line" key={id}>
+              <label className="setting-row" key={id}>
                 <span>{channelLabel(id)}</span>
-                <strong>
-                  {s.measurements[id]?.unit ?? CHANNELS.find((c) => c.id === id)!.unit}
-                </strong>
-              </div>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label={`Show ${channelLabel(id)} graph`}
+                  checked={visible.includes(id)}
+                  onChange={(e) =>
+                    setVisible((old) =>
+                      e.target.checked ? [...old, id] : old.filter((item) => item !== id),
+                    )
+                  }
+                />
+              </label>
             ))}
           </Panel>,
           settingsHost,
         )}
-      <div className="pressure-sources-layout">
+      <div
+        className="pressure-sources-layout"
+        style={{ gridTemplateColumns: `repeat(${Math.max(1, visible.length)}, minmax(0, 1fr))` }}
+      >
         {ids.map((id, i) => {
+          if (!visible.includes(id)) return null
           const channel = CHANNELS.find((c) => c.id === id)!
           const m = s.measurements[id]
           return (
@@ -67,6 +80,9 @@ export function PressureGraphs({
             </section>
           )
         })}
+        {!visible.length && (
+          <p className="panel-note">All pressure graphs are hidden. Choose sensors in Settings.</p>
+        )}
       </div>
     </>
   )
@@ -92,7 +108,7 @@ export function PressureArray({
     points: history[c.id] ?? [],
   }))
   const configuration = (
-    <>
+    <Panel title="On this page">
       <label className="field">
         Graph layout
         <select
@@ -104,33 +120,42 @@ export function PressureArray({
           <option value="separate">One plot per sensor</option>
         </select>
       </label>
-      <div className="sensor-toolbar">
-        <button onClick={() => setSelected(channels.map((c) => c.id))}>All sensors</button>
-        <button onClick={() => setSelected([])}>Clear selection</button>
-        <span>{selected.length} of 24 selected</span>
+      <div className="settings-basic">
+        <div className="setting-row">
+          <span>Visible sensors</span>
+          <strong>{selected.length} of 24</strong>
+        </div>
+        <p className="settings-hint">Choose individual pressure taps in Advanced settings.</p>
       </div>
-      <div className="sensor-picker">
-        {channels.map((c) => (
-          <label key={c.id} className={selected.includes(c.id) ? 'selected' : ''}>
-            <input
-              type="checkbox"
-              aria-label={`Plot ${channelLabel(c.id)}`}
-              checked={selected.includes(c.id)}
-              onChange={() =>
-                setSelected((old) =>
-                  old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id],
-                )
-              }
-            />
-            <i style={{ background: seriesColor(c.index) }} />
-            <span>
-              {c.name}
-              <small>{channelLabel(c.id)}</small>
-            </span>
-          </label>
-        ))}
+      <div className="settings-advanced">
+        <div className="sensor-toolbar">
+          <button onClick={() => setSelected(channels.map((c) => c.id))}>All sensors</button>
+          <button onClick={() => setSelected([])}>Clear selection</button>
+          <span>{selected.length} of 24 selected</span>
+        </div>
+        <div className="sensor-picker">
+          {channels.map((c) => (
+            <label key={c.id} className={selected.includes(c.id) ? 'selected' : ''}>
+              <input
+                type="checkbox"
+                aria-label={`Plot ${channelLabel(c.id)}`}
+                checked={selected.includes(c.id)}
+                onChange={() =>
+                  setSelected((old) =>
+                    old.includes(c.id) ? old.filter((id) => id !== c.id) : [...old, c.id],
+                  )
+                }
+              />
+              <i style={{ background: seriesColor(c.index) }} />
+              <span>
+                {c.name}
+                <small>{channelLabel(c.id)}</small>
+              </span>
+            </label>
+          ))}
+        </div>
       </div>
-    </>
+    </Panel>
   )
   return (
     <>
