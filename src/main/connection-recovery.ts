@@ -32,6 +32,7 @@ export class ConnectionRecovery {
   private states: RecoverySnapshot = { daq: idle(), pitot: idle() }
   private inventory: PortInfo[] = []
   private inventoryDirty = true
+  private nextInventoryAt = 0
   private busy = false
   private acquisitionWanted = true
   private revision = 0
@@ -138,10 +139,29 @@ export class ConnectionRecovery {
     if (this.busy || this.io.paused()) return
     this.busy = true
     try {
-      if (this.inventoryDirty) {
+      if (this.inventoryDirty || Date.now() >= this.nextInventoryAt) {
         this.inventoryDirty = false
+        this.nextInventoryAt = Date.now() + 2000
         try {
+          const previous = this.inventory
           this.inventory = await this.io.ports()
+          for (const kind of ['daq', 'pitot'] as const) {
+            const matches = kind === 'daq' ? isDaqPort : isPitotPort
+            const before = previous
+                .filter(matches)
+                .map((p) => p.path)
+                .sort()
+                .join(','),
+              after = this.inventory
+                .filter(matches)
+                .map((p) => p.path)
+                .sort()
+                .join(',')
+            if (after && before !== after && this.tracks[kind].enabled) {
+              this.tracks[kind] = track()
+              this.set(kind, 'idle', '')
+            }
+          }
         } catch (error) {
           this.inventory = []
           for (const kind of ['daq', 'pitot'] as const)
@@ -176,7 +196,7 @@ export class ConnectionRecovery {
         'waiting',
         ports.length
           ? 'Multiple DAQ boards found. Select the board once in DAQ Settings.'
-          : 'DAQ USB not detected or not yet authorized. Check the cable; first-time access is in DAQ Settings. Waiting for USB, without retrying.',
+          : 'DAQ USB is absent or not authorized in this browser. Checking authorized ports automatically; no connection attempts while absent. Device permission is in DAQ Settings.',
       )
       return
     }
@@ -265,7 +285,7 @@ export class ConnectionRecovery {
         'waiting',
         ports.length
           ? 'Multiple Pitot controllers found. Select one in Pitot Settings.'
-          : 'Pitot USB not detected or not yet authorized. Waiting for USB, without retrying.',
+          : 'Pitot USB is absent or not authorized in this browser. Checking authorized ports automatically; no connection attempts while absent. Device permission is in Pitot Settings.',
       )
       return
     }

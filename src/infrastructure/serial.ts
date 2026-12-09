@@ -22,6 +22,10 @@ export class SerialRegistry {
   private owners = new Set<BrowserSerialPort>()
   private selectedPitot: BrowserSerialPort | undefined
   private detached = new WeakSet<BrowserSerialPort>()
+  private detachVersions = new WeakMap<BrowserSerialPort, number>()
+  private observedAbsent = new WeakSet<BrowserSerialPort>()
+  private inventoryRevision = 0
+  private scanRevision = 0
   constructor(private readonly access: () => BrowserSerial | undefined = () => navigator.serial) {}
   private api(): BrowserSerial {
     const serial = this.access()
@@ -43,26 +47,64 @@ export class SerialRegistry {
     }
   }
   async refresh(): Promise<PortInfo[]> {
-    const ports = (await this.api().getPorts()).filter((port) => !this.detached.has(port))
+    const revision = this.inventoryRevision,
+      scan = ++this.scanRevision
+    const discovered = await this.api().getPorts()
+    // A late scan must not erase a newer USB event or a newer completed scan.
+    if (revision !== this.inventoryRevision || scan !== this.scanRevision) return this.list()
+    for (const port of this.handles.keys())
+      if (!discovered.includes(port)) this.observedAbsent.add(port)
+    const ports = discovered.filter((port) => {
+      if (port.connected === false) {
+        this.markDetached(port)
+        return false
+      }
+      // Recover reused handles even if Chrome's connect event was missed. Older
+      // browsers can also prove reappearance by an intervening getPorts() absence.
+      if (port.connected === true || this.observedAbsent.has(port)) this.detached.delete(port)
+      this.observedAbsent.delete(port)
+      return !this.detached.has(port)
+    })
     this.available = new Set(ports)
     ports.forEach((port) => this.register(port))
     return this.list()
   }
   list(): PortInfo[] {
-    return [...this.available].map((port) => this.info(port))
+    return [...this.available]
+      .filter((port) => !this.isDetached(port))
+      .map((port) => this.info(port))
   }
   usbEvent(event: Event, connected: boolean): void {
     const candidate = (event as Event & { port?: BrowserSerialPort }).port ?? event.target
     if (!candidate || typeof (candidate as BrowserSerialPort).getInfo !== 'function') return
     const port = candidate as BrowserSerialPort
-    if (connected) this.detached.delete(port)
-    else {
-      this.detached.add(port)
+    this.inventoryRevision++
+    if (connected) {
+      this.detached.delete(port)
+      this.observedAbsent.delete(port)
+      this.register(port)
+    } else {
+      this.markDetached(port)
       this.available.delete(port)
     }
   }
+  private markDetached(port: BrowserSerialPort): void {
+    if (!this.detached.has(port)) this.detachVersions.set(port, this.detachVersion(port) + 1)
+    this.detached.add(port)
+  }
+  detachVersion(port: BrowserSerialPort): number {
+    return this.detachVersions.get(port) ?? 0
+  }
+  observePresence(port: BrowserSerialPort): void {
+    if (port.connected === false) this.markDetached(port)
+  }
+  isDetached(port: BrowserSerialPort): boolean {
+    return port.connected === false || (port.connected === undefined && this.detached.has(port))
+  }
   pitotPorts(): PortInfo[] {
-    return this.selectedPitot && this.available.has(this.selectedPitot)
+    return this.selectedPitot &&
+      this.available.has(this.selectedPitot) &&
+      !this.isDetached(this.selectedPitot)
       ? [this.info(this.selectedPitot)]
       : this.list().filter(isPitotPort)
   }
@@ -84,7 +126,9 @@ export class SerialRegistry {
     return info
   }
   reserve(path: string, kind: DeviceKind): BrowserSerialPort {
-    const port = [...this.available].find((p) => this.handles.get(p) === path)
+    const port = [...this.available].find(
+      (p) => this.handles.get(p) === path && !this.isDetached(p),
+    )
     if (!port || !matches(kind, this.info(port)))
       throw Error(`Selected port is not the identified ${kind} USB device. No port was opened.`)
     if (this.owners.has(port)) throw Error('This USB serial device is already in use')
@@ -124,6 +168,7 @@ export class BrowserSerialTransport implements DaqTransport {
   private closing: Promise<void> | null = null
   private intentionalClose = false
   private opened = false
+  private detachVersion = 0
   private events: Parameters<DaqTransport['open']>[1] | null = null
   constructor(
     private readonly kind: DeviceKind,
@@ -138,6 +183,7 @@ export class BrowserSerialTransport implements DaqTransport {
       throw Error('Pitot requires 115200 baud')
     const port = this.registry.reserve(options.path, this.kind)
     this.port = port
+    this.detachVersion = this.registry.detachVersion(port)
     this.events = events
     this.intentionalClose = false
     this.opening = port
@@ -164,7 +210,10 @@ export class BrowserSerialTransport implements DaqTransport {
     } catch (error) {
       // Keep a late-opening handle quarantined until cleanup finishes, without hanging the UI.
       void this.close().catch(() => {})
-      throw error
+      throw Error(
+        `${this.kind === 'pitot' ? 'Pitot' : 'DAQ'} USB connection failed: ${String(error)}`,
+        { cause: error },
+      )
     }
   }
   private async read(events: Parameters<DaqTransport['open']>[1]): Promise<void> {
@@ -173,12 +222,14 @@ export class BrowserSerialTransport implements DaqTransport {
         const { value, done } = await this.reader.read()
         if (this.intentionalClose) break
         if (done) {
+          if (this.port) this.registry.observePresence(this.port)
           events.close()
           break
         }
         if (value?.length) events.data(value)
       }
     } catch (error) {
+      if (this.port) this.registry.observePresence(this.port)
       if (!this.intentionalClose)
         events.error(error instanceof Error ? error : Error(String(error)))
     }
@@ -206,7 +257,19 @@ export class BrowserSerialTransport implements DaqTransport {
         await this.reading
         this.reader?.releaseLock()
         this.writer?.releaseLock()
-        if (port && this.opened) await port.close()
+        if (port && this.opened) {
+          try {
+            await port.close()
+          } catch (error) {
+            // Windows may already have destroyed a physically detached handle.
+            // Its reader/writer locks are released above; it must not stay reserved.
+            if (
+              !this.registry.isDetached(port) &&
+              this.registry.detachVersion(port) === this.detachVersion
+            )
+              throw error
+          }
+        }
         if (port) this.registry.release(port)
       } finally {
         // A handle whose close failed stays reserved; never silently share uncertain ownership.

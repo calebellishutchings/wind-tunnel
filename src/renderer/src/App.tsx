@@ -716,7 +716,7 @@ function connectionWarning(message: string): string {
     return 'Another wind tunnel tab owns USB control. Disconnect it there, then reconnect here.'
   if (/NetworkError|already.*(?:open|use)|Access denied|Failed to open/i.test(message))
     return (
-      'DAQ port is busy or unavailable. Close LabVIEW and other serial apps, check the USB cable, then retry. ' +
+      `${/Pitot/i.test(message) ? 'Pitot' : 'USB'} port is busy or unavailable. Close other serial apps and check the USB cable; automatic recovery will retry when safe. ` +
       message
     )
   if (/SecurityError|permission.*denied|NotAllowedError/i.test(message))

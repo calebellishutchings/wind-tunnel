@@ -412,9 +412,12 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       if (wind.active) void wind.cancel('Sweep stopped because the Pitot controller was operated.')
       const requestedRevision = connectionRevision
       return result(async () => {
-        if (recovery?.isRecovering('daq') && !['stop', 'disconnect'].includes(action.type))
+        if (
+          (recovery?.isRecovering('daq') || recovery?.isRecovering('pitot')) &&
+          !['stop', 'disconnect'].includes(action.type)
+        )
           throw Error(
-            'DAQ connection recovery is in progress. Operate the Pitot after it finishes.',
+            'Instrument connection recovery is in progress. Operate the Pitot after it finishes.',
           )
         if (shuttingDown && !['stop', 'disconnect'].includes(action.type))
           throw Error('Disconnect is in progress')
@@ -428,7 +431,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
               throw Error(
                 ports.length
                   ? 'Multiple Pitot controllers detected. Select one in Pitot Settings → Advanced connection settings → Choose Pitot device.'
-                  : 'Pitot not detected. Check USB and power. For first-time USB permission, use Pitot Settings → Advanced connection settings → Choose Pitot device.',
+                  : 'No authorized Pitot port is visible to this browser yet. USB discovery will keep checking automatically. If browser permission was lost, use Pitot Settings → Advanced connection settings → Choose Pitot device.',
               )
             await hardwareLock.acquire()
             if (shuttingDown || requestedRevision !== connectionRevision)

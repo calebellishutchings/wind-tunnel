@@ -32,19 +32,30 @@ export function PitotConnection({
   resetTarget,
 }: Controls & { resetTarget: () => void }) {
   const p = s.pitot
-  const connected = !!p.path && p.status !== 'disconnected'
+  const connected = !!p.path && !['disconnected', 'fault'].includes(p.status)
+  const reconnecting = p.status === 'fault'
   const busy = ['connecting', 'homing', 'moving'].includes(p.status)
   return (
     <>
       <button
         className={`pitot-connection-button ${connected ? 'connected' : ''}`}
-        aria-label={connected ? 'Disconnect Pitot' : 'Connect and home Pitot'}
+        aria-label={
+          connected
+            ? 'Disconnect Pitot'
+            : reconnecting
+              ? 'Reconnect Pitot'
+              : 'Connect and home Pitot'
+        }
         title={
           connected
             ? `Disconnect Pitot · ${p.status}${p.homed ? ' · homed' : ''}`
-            : 'Connect the Pitot controller and home X/Y'
+            : `${reconnecting ? 'Reconnect' : 'Connect'} the Pitot controller and home X/Y`
         }
-        disabled={s.disconnecting || (!connected && (pending || busy || s.emergencyStopped))}
+        disabled={
+          s.disconnecting ||
+          (!connected &&
+            (pending || busy || s.emergencyStopped || s.recovery?.pitot.phase === 'recovering'))
+        }
         onClick={() => {
           if (!connected) resetTarget()
           void act({ type: connected ? 'disconnect' : 'connect' })
@@ -233,7 +244,7 @@ export function PitotPage({
 function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
   const [ports, setPorts] = useState<PortInfo[]>([])
   const [message, setMessage] = useState('')
-  const connected = !!s.pitot.path && s.pitot.status !== 'disconnected'
+  const connected = !!s.pitot.path && !['disconnected', 'fault'].includes(s.pitot.status)
   const discover = async () => {
     const result = await window.tunnel.listPorts()
     if (result.ok) setPorts(result.value.filter(isPitotPort))
@@ -241,7 +252,7 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
   }
   useEffect(() => {
     void discover()
-  }, [])
+  }, [s.pitot.status, s.recovery?.pitot.phase])
   const choose = async () => {
     setMessage('')
     const result = await window.tunnel.requestPort('pitot')
@@ -264,7 +275,9 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
     >
       <div className="detail-line">
         <span>Controller</span>
-        <strong>{s.pitot.path ?? (ports.length === 1 ? ports[0]!.path : 'Not connected')}</strong>
+        <strong>
+          {connected ? s.pitot.path : ports.length === 1 ? ports[0]!.path : 'Not connected'}
+        </strong>
       </div>
       <div className="settings-advanced">
         <p className="help-text" role="status">
@@ -283,7 +296,9 @@ function PitotConnectionSettings({ snapshot: s, act, pending }: Controls) {
               Choose Pitot device
             </button>
             <button
-              disabled={pending || connected || !ports.length}
+              disabled={
+                pending || connected || !ports.length || s.recovery?.pitot.phase === 'recovering'
+              }
               onClick={() => void act({ type: 'connect' })}
             >
               <HomeIcon size={15} />

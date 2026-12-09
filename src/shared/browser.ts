@@ -1,5 +1,7 @@
 /** Minimal native API contracts, also used by offline browser fixtures. */
 export interface BrowserSerialPort extends EventTarget {
+  /** Native USB presence, where supported; independent of whether the port is open. */
+  readonly connected?: boolean
   readonly readable: ReadableStream<Uint8Array> | null
   readonly writable: WritableStream<Uint8Array> | null
   getInfo(): { usbVendorId?: number; usbProductId?: number }
