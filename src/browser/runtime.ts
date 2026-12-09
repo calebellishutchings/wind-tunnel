@@ -61,8 +61,20 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   const scope = import.meta.env.BASE_URL
   const recorder = new Recorder(new BrowserRecordingStorage(`ens-wind-tunnel:${scope}:recordings`))
   const settings = new SettingsStore(`ens-wind-tunnel:${scope}:hardware-calibrations`)
+  const acquisitionSubscribers = new Set<(snapshot: Snapshot) => void>()
   const service = new TunnelService(settings, {
     recorder,
+    onMeasurements: () => {
+      if (!acquisitionSubscribers.size) return
+      const snapshot = currentSnapshot()
+      for (const callback of acquisitionSubscribers) {
+        try {
+          callback(snapshot)
+        } catch (error) {
+          service.diagnostic('error', `Recording sample listener failed: ${String(error)}`)
+        }
+      }
+    },
     transportFactory: () => new SerialDaqTransport(serialRegistry),
     pitotOptions: {
       listPorts: async () => serialRegistry.pitotPorts(),
@@ -335,6 +347,12 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
         }),
       ),
     snapshot: async () => currentSnapshot(),
+    subscribeAcquisition(callback) {
+      acquisitionSubscribers.add(callback)
+      return () => {
+        acquisitionSubscribers.delete(callback)
+      }
+    },
     subscribe(callback) {
       subscribers.add(callback)
       return () => {
@@ -470,7 +488,13 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
           return name
         }),
       ),
-    stopRecording: () => result(() => files(() => recorder.stop())),
+    // Finalizing IndexedDB has no file chooser. A timed recording must still finish
+    // while another export dialog is open; Disconnect already finalizes the same run.
+    stopRecording: () =>
+      result(async () => {
+        if (shutdown) await shutdown
+        await recorder.stop()
+      }),
     exportCsv: () => saveRecording(null, 'csv'),
     saveRecording,
     listRecordings: () => result(() => recorder.storage.list()),

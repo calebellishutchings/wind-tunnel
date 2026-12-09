@@ -23,7 +23,8 @@ import { isDaqPort, preferredDaqPath } from '../../shared/daq-device'
 import { AcquisitionPanel } from './views/AcquisitionPanel'
 import { CalibrationPage } from './views/Calibration'
 import { Hardware } from './views/Hardware'
-import { Sessions } from './views/Sessions'
+import { useRecording } from './recording'
+import { RecordingDialog, RecordingSettings } from './components/RecordingDialog'
 import { SensorPlots } from './views/SensorPlots'
 import { PitotPage } from './views/LabViews'
 import { PitotConnection } from './views/Pitot'
@@ -32,7 +33,6 @@ import type { OperatorSettings } from '../../shared/operator'
 import { snapshotAirspeed } from '../../domain/measurements'
 import type { PitotAction } from '../../shared/pitot'
 import { StingPage } from './views/Sting'
-import type { StingSample } from '../../domain/sting'
 import { recentTrendPoints } from '../../domain/trend-window'
 import { useAnemometer, AnemometerSettings } from './views/Anemometer'
 
@@ -111,7 +111,6 @@ export function App() {
   const [forceHistory, setForceHistory] = useState<
     Record<string, (TrendPoint & { version: number })[]>
   >({})
-  const [stingSamples, setStingSamples] = useState<StingSample[]>([])
   const [settings, setSettings] = useState<OperatorSettings>({
     sources: { pitot: 'press1', ring: 'press2' },
     unit: 'mph',
@@ -120,6 +119,7 @@ export function App() {
     requestedMph: 0,
     target: { x: 0, y: 0 },
   })
+  const recording = useRecording(snapshot, settings, anemometer, page, setError)
   const sourcesRef = useRef(settings.sources)
   const speedSeq = useRef<Record<string, number>>({})
   const [speedHistory, setSpeedHistory] = useState<Record<'pitot' | 'ring', TrendPoint[]>>({
@@ -378,14 +378,7 @@ export function App() {
       </main>
     )
   const s = snapshot
-  const startRecord = async () => {
-    const path = await run(() => window.tunnel.startRecording())
-    if (path) setNotice(`Recording ${s.mode} data to ${path}`)
-  }
-  const record = () =>
-    void (s.recording.active
-      ? run(() => window.tunnel.stopRecording(), 'Run log finalized. Ready to export CSV.')
-      : startRecord())
+  const record = () => void recording.start()
   const openPageSettings = () => {
     setSettingsTab('General')
     setModal('Page')
@@ -497,11 +490,15 @@ export function App() {
                 Settings
               </button>
               <button
-                disabled={pending || (!s.recording.active && s.daq.state !== 'connected')}
+                disabled={
+                  pending ||
+                  recording.busy ||
+                  (!recording.review && !s.recording.active && s.daq.state !== 'connected')
+                }
                 onClick={record}
               >
                 <RecordIcon />
-                {s.recording.active ? 'Stop recording' : 'Record data'}
+                {recording.label}
               </button>
             </div>
           </div>
@@ -535,6 +532,8 @@ export function App() {
             pending={pending || stopping}
             openSettings={openPageSettings}
             record={record}
+            recordingLabel={recording.label}
+            recordingBusy={recording.busy}
           />
         )}
         {page === 'Pitot' && (
@@ -558,8 +557,6 @@ export function App() {
             act={act}
             pending={pending || s.disconnecting}
             settingsHost={pageSettingsHost}
-            samples={stingSamples}
-            onSamples={setStingSamples}
           />
         )}
         {page === 'Pressure graphs' && (
@@ -596,6 +593,13 @@ export function App() {
           }}
         />
       )}
+      {recording.open && recording.review && (
+        <RecordingDialog
+          capture={recording.review}
+          onClose={() => recording.setOpen(false)}
+          discard={recording.discard}
+        />
+      )}
       {modal && (
         <SettingsDialog
           title={
@@ -615,8 +619,8 @@ export function App() {
         >
           <div className="settings-tabs settings-advanced">
             {(modal === 'DAQ'
-              ? ['General', 'Calibration', 'Recordings', 'Data Viewer']
-              : ['General', 'Calibration', 'Recordings']
+              ? ['General', 'Calibration', 'Data Viewer']
+              : ['General', 'Calibration']
             ).map((tab) => (
               <button
                 key={tab}
@@ -632,6 +636,11 @@ export function App() {
               <>
                 <Hardware snapshot={s} act={act} pending={pending || s.disconnecting} run={run} />
                 <AcquisitionPanel snapshot={s} act={act} pending={pending} />
+                <RecordingSettings
+                  value={recording.preferences}
+                  change={recording.changePreferences}
+                  disabled={recording.busy || s.recording.active}
+                />
                 <section className="settings-basic settings-viewer-link">
                   <span>Other sensors</span>
                   <button
@@ -683,7 +692,6 @@ export function App() {
               />
             </>
           )}
-          {settingsTab === 'Recordings' && <Sessions snapshot={s} run={run} />}
           {settingsTab === 'Data Viewer' && (
             <>
               <ChannelTable snapshot={s} />

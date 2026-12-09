@@ -3900,3 +3900,217 @@ td {
   font-size: 11px;
   line-height: 1.5;
 }
+
+.recording-length-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recording-length-input input {
+  min-width: 0;
+  width: 100%;
+}
+.recording-length-input > span {
+  color: #6a7585;
+  font-size: 12px;
+}
+.recording-summary {
+  color: #637083;
+  font-size: 12px;
+  margin: 12px 0 0;
+}
+.settings-dialog.recording-dialog {
+  width: min(1040px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.recording-overview {
+  padding: 12px 18px;
+  background: #f2f4f7;
+  border-bottom: 1px solid #d6dce4;
+  font-size: 12px;
+}
+.recording-overview strong {
+  font-size: 16px;
+  margin-right: 12px;
+}
+.recording-overview span,
+.recording-overview p {
+  color: #637083;
+}
+.recording-overview p {
+  margin: 7px 0 0;
+  line-height: 1.5;
+}
+.recording-review-body {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  overflow: hidden;
+}
+.recording-channels,
+.recording-preview {
+  padding: 16px;
+  overflow: auto;
+  min-height: 0;
+}
+.recording-channels {
+  border-right: 1px solid #d6dce4;
+  background: #fafbfc;
+}
+.recording-review-body h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.recording-review-body p {
+  margin: 0 0 14px;
+  font-size: 11px;
+  color: #637083;
+  line-height: 1.5;
+}
+.recording-group-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  border-bottom: 1px solid #dce1e8;
+  padding-bottom: 5px;
+}
+.recording-group-title h4 {
+  margin: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #637083;
+  font-weight: 600;
+}
+.recording-group-title button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #0f8061;
+  font-size: 10px;
+}
+.recording-channel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+.recording-channel input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #0f8061;
+  flex-shrink: 0;
+}
+.recording-channel > span {
+  flex: 1;
+}
+.recording-channel small {
+  display: block;
+  font-size: 10px;
+  color: #798494;
+  margin-top: 2px;
+}
+.recording-channel > svg {
+  color: #798494;
+}
+.recording-preview h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.recording-preview h3 span {
+  color: #637083;
+  font-size: 11px;
+  font-weight: 400;
+}
+.recording-plot {
+  border: 1px solid #d6dce4;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.recording-plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  padding: 10px 12px;
+  background: #f2f4f7;
+}
+.recording-plot-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.recording-plot-legend i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+}
+.recording-plot-legend small {
+  color: #798494;
+}
+.recording-plot svg {
+  display: block;
+  width: 100%;
+  height: 200px;
+}
+.recording-plot svg text {
+  fill: #637083;
+  font-size: 10px;
+  font-family: inherit;
+}
+.recording-plot svg line {
+  stroke: #dce1e8;
+  stroke-width: 1;
+}
+.recording-footer-leading,
+.recording-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recording-footer-leading {
+  min-width: 0;
+}
+.recording-footer-leading [role='status'] {
+  font-size: 11px;
+  color: #637083;
+}
+.recording-footer-actions {
+  flex-shrink: 0;
+}
+.recording-footer-actions button,
+.recording-discard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.recording-footer-leading .recording-discard {
+  color: #a53c3c;
+  background: transparent;
+  border: 0;
+  font-size: 11px;
+}
+@media (max-width: 700px) {
+  .recording-review-body {
+    grid-template-columns: minmax(150px, 35%) minmax(0, 1fr);
+  }
+  .recording-channels,
+  .recording-preview {
+    padding: 10px;
+  }
+  .recording-dialog .settings-footer {
+    flex-wrap: wrap;
+  }
+  .recording-footer-actions {
+    margin-left: auto;
+  }
+}

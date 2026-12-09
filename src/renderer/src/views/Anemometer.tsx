@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
-import { Bluetooth, Download, Link, Unlink } from 'lucide-react'
+import { Bluetooth, Link, Unlink } from 'lucide-react'
 import { Panel, format } from '../components/ui'
 import { speedIn } from '../../../domain/measurements'
 import type { OperatorSettings } from '../../../shared/operator'
@@ -36,7 +36,6 @@ export function useAnemometer() {
   })
   const [readings, setReadings] = useState<Reading[]>([])
   const [now, setNow] = useState(Date.now)
-  const [downloading, setDownloading] = useState(false)
   const active = listenerOpen || connecting || readings.length > 0
   useEffect(() => {
     if (!active) return
@@ -120,29 +119,6 @@ export function useAnemometer() {
       stream.current = null
     }
   }
-  const download = async () => {
-    setDownloading(true)
-    try {
-      const response = await fetch(`${BRIDGE_ORIGIN}/download.csv`, {
-        signal: AbortSignal.timeout(10000),
-      })
-      if (!response.ok) throw Error(`Listener returned HTTP ${response.status}`)
-      const url = URL.createObjectURL(await response.blob())
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'UT363BT-readings.csv'
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch {
-      setError(
-        'Could not download CSV. Check that the local listener is running and localhost access is allowed.',
-      )
-    } finally {
-      setDownloading(false)
-    }
-  }
   const visibleReadings = useMemo(
     () =>
       readings
@@ -174,8 +150,6 @@ export function useAnemometer() {
     now,
     connect,
     disconnect,
-    downloading,
-    download,
     current: connected ? latest : undefined,
     status:
       listenerOpen && !connected && readings.length > 0
@@ -228,13 +202,6 @@ export function AnemometerSettings({
             Disconnect listener
           </button>
         )}
-        <button
-          disabled={!meter.listenerOpen || meter.downloading}
-          onClick={() => void meter.download()}
-        >
-          <Download size={15} />
-          Download CSV
-        </button>
       </div>
       <div className="setting-row">
         <span>Current wind speed</span>

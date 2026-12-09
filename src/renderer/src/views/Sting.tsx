@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RotateCcw } from 'lucide-react'
 import { CHANNELS, type Action, type Snapshot } from '../../../shared/model'
-import { forceIn, measuredForce, type ForceUnit, type StingSample } from '../../../domain/sting'
+import { forceIn, measuredForce, type ForceUnit } from '../../../domain/sting'
 import { Panel, QualityBadge, format } from '../components/ui'
 import { seriesColor } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
@@ -14,7 +14,7 @@ const legacyKey = `ens-wind-tunnel:${import.meta.env.BASE_URL}:sting-axes`
 const key = `${legacyKey}-v2`
 const bridges = CHANNELS.filter((c) => c.bank === 2)
 const forceColors = { normal: '#c49a00', axial: '#d93636' }
-function loadAxes(): { normal: string; axial: string } {
+export function loadAxes(): { normal: string; axial: string } {
   let selected = { normal: 'strain3', axial: 'strain2' }
   try {
     for (const storageKey of [key, legacyKey]) {
@@ -46,8 +46,6 @@ export function StingPage({
   sources,
   act,
   pending,
-  samples,
-  onSamples,
   settingsHost,
 }: {
   settingsHost?: HTMLElement | null
@@ -58,8 +56,6 @@ export function StingPage({
   forceHistory: Record<string, TrendPoint[]>
   act: (action: Action) => unknown
   pending: boolean
-  samples: StingSample[]
-  onSamples: (rows: StingSample[]) => void
 }) {
   const [axes, setAxes] = useState(loadAxes)
   useEffect(() => {
@@ -67,7 +63,6 @@ export function StingPage({
   }, [axes.normal, axes.axial])
   const [unit, setUnit] = useState<ForceUnit>('N')
   const [message, setMessage] = useState('')
-  const [exporting, setExporting] = useState(false)
   const [rawSelected, setRawSelected] = useState(bridges.map((c) => c.id))
   const [rawLayout, setRawLayout] = useState('overlay')
   const rawHistory = (
@@ -81,46 +76,9 @@ export function StingPage({
       setMessage('Channel selection is available for this visit; browser storage is unavailable.')
     }
   }
-  const normal = s.measurements[axes.normal],
-    axial = s.measurements[axes.axial]
-  const fresh =
-    normal?.quality === 'good' &&
-    axial?.quality === 'good' &&
-    normal.calibrationVersion === (s.calibrations[axes.normal]?.version ?? 0) &&
-    axial.calibrationVersion === (s.calibrations[axes.axial]?.version ?? 0)
-  const sample = () => {
-    if (!fresh || samples.length >= 1000) return
-    onSamples([
-      ...samples,
-      {
-        at: s.at,
-        normalChannel: axes.normal,
-        axialChannel: axes.axial,
-        normalN: orientedForce(measuredForce(normal), 'normal'),
-        axialN: measuredForce(axial),
-        normalRaw: normal.raw,
-        axialRaw: axial.raw,
-        normalVersion: normal.calibrationVersion,
-        axialVersion: axial.calibrationVersion,
-      },
-    ])
-    setMessage('Sting sample added. CSV retains canonical N and original bridge counts.')
-  }
-  const exportSamples = async () => {
-    setExporting(true)
-    setMessage('')
-    try {
-      const result = await window.tunnel.exportStingSamples(samples)
-      if (!result.ok) throw Error(result.error)
-      if (result.value) setMessage('Sting CSV saved.')
-    } catch (error) {
-      setMessage(String(error))
-    } finally {
-      setExporting(false)
-    }
-  }
   const configuration = (
     <div className="sting-settings">
+      {message && <p role="status">{message}</p>}
       <Panel title="Sting measurements" subtitle="Live bridge readings · normal and axial force">
         <p className="help-text">
           Normal uses Bridge 3 with its force direction inverted; axial uses Bridge 2. Raw bridge
@@ -227,55 +185,6 @@ export function StingPage({
         {rawHistory}
       </div>
       <div className="settings-advanced">
-        <Panel
-          title="Sting sampled data"
-          subtitle="LabVIEW-style point samples · up to 1000 rows · retained while navigating this visit"
-        >
-          <div className="button-pair">
-            <button
-              className="primary"
-              disabled={!fresh || pending || samples.length >= 1000}
-              onClick={sample}
-            >
-              Sample sting
-            </button>
-            <button disabled={!samples.length || exporting} onClick={() => void exportSamples()}>
-              Export sting CSV
-            </button>
-          </div>
-          <p role="status" aria-label="Sting sample status" className="help-text">
-            {message ||
-              `${samples.length} sampled rows. Use Record session for continuous acquisition and full raw-data export.`}
-          </p>
-          <div className="wind-points">
-            <table>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Normal bridge</th>
-                  <th>Normal ({unit})</th>
-                  <th>Axial bridge</th>
-                  <th>Axial ({unit})</th>
-                  <th>Raw normal</th>
-                  <th>Raw axial</th>
-                </tr>
-              </thead>
-              <tbody>
-                {samples.map((r, i) => (
-                  <tr key={i}>
-                    <td>{new Date(r.at).toLocaleTimeString()}</td>
-                    <td>{r.normalChannel}</td>
-                    <td>{format(r.normalN === null ? null : forceIn(r.normalN, unit), 3)}</td>
-                    <td>{r.axialChannel}</td>
-                    <td>{format(r.axialN === null ? null : forceIn(r.axialN, unit), 3)}</td>
-                    <td>{format(r.normalRaw, 0)}</td>
-                    <td>{format(r.axialRaw, 0)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
         <Panel
           title="All sting bridge inputs"
           subtitle="Four raw HX711 channels · counts are not strain or force units"

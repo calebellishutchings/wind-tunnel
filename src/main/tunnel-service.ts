@@ -81,6 +81,7 @@ export class TunnelService {
     private readonly settings: CalibrationStore,
     private readonly options: {
       recorder?: SessionRecorder
+      onMeasurements?: () => void
       transportFactory?: () => DaqTransport
       commandSpacingMs?: number
       fanAckTimeoutMs?: number
@@ -253,6 +254,7 @@ export class TunnelService {
     this.daq.receivedBytes += chunk.length
     this.daq.lastReceivedAt = receivedAt
     this.wire('rx', chunk, receivedAt)
+    const previousFrames = this.frameCount
     for (const packet of this.decoder.push(chunk)) {
       if (packet.type === 'diagnostic') {
         this.fan.message(packet.message)
@@ -321,6 +323,7 @@ export class TunnelService {
         this.recorder.measurement(measurement)
       }
     }
+    if (this.frameCount !== previousFrames) this.options.onMeasurements?.()
   }
   async act(input: unknown): Promise<void> {
     const action = actionSchema.parse(input)

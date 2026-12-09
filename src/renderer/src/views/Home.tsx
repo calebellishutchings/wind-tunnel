@@ -1,7 +1,7 @@
 import { channelLabel } from '../../../shared/model'
 import type { Anemometer } from './Anemometer'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Check, OctagonX, Settings, Download } from 'lucide-react'
+import { Check, OctagonX, Settings } from 'lucide-react'
 import type { FanTarget } from '../../../domain/live-fan'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
 import type { OperatorSettings } from '../../../shared/operator'
@@ -41,6 +41,8 @@ export function Home({
   pending,
   openSettings,
   record,
+  recordingLabel,
+  recordingBusy,
 }: {
   snapshot: Snapshot
   settings: OperatorSettings
@@ -55,6 +57,8 @@ export function Home({
   pending: boolean
   openSettings: () => void
   record: () => void
+  recordingLabel: string
+  recordingBusy: boolean
 }) {
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState('0.0')
@@ -266,11 +270,15 @@ export function Home({
           </span>
           <button
             className={s.recording.active ? 'recording-button' : ''}
-            disabled={pending || (!s.recording.active && !connected)}
+            disabled={
+              pending ||
+              recordingBusy ||
+              (!s.recording.active && !connected && recordingLabel !== 'Review recording')
+            }
             onClick={record}
           >
             <RecordIcon />
-            {s.recording.active ? 'Stop recording' : 'Record data'}
+            {recordingLabel}
           </button>
         </div>
       </section>
@@ -510,13 +518,6 @@ export function HomeSettings({
         {windMaintenance && (
           <WindCalibrationPanel snapshot={s} run={run} pending={pending || enabled} />
         )}
-        <button
-          disabled={s.recording.active || !s.recording.path}
-          onClick={() => void run(() => window.tunnel.exportCsv(), 'CSV saved.')}
-        >
-          <Download size={17} />
-          Export CSV
-        </button>
       </div>
     </>
   )

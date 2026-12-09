@@ -173,6 +173,8 @@ export type Action =
   | { type: 'reset-calibration'; channelId: string }
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 export interface TunnelApi {
+  /** Read-only acquisition notifications, independent of the UI refresh timer. */
+  subscribeAcquisition?(callback: (snapshot: Snapshot) => void): () => void
   setRecoverySources?(kind: 'pressure' | 'sting', ids: string[]): void
   exportStingSamples(rows: StingSample[]): Promise<Result<string | null>>
   windAct(action: WindSpeedAction): Promise<Result>
