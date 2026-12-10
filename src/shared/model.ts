@@ -148,6 +148,8 @@ export interface Snapshot {
   roomTemperatureC: number
 }
 export interface PortInfo {
+  /** USB/stream lifecycle, independent of sensor calibration and acquisition source. */
+  connectionVersion?: number
   path: string
   manufacturer?: string
   serialNumber?: string

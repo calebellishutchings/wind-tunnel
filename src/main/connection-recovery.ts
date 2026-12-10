@@ -13,6 +13,7 @@ type Track = {
   badSince: number
   goodSince: number
   probeAt: number
+  hadHealthySession: boolean
 }
 const track = (): Track => ({
   enabled: true,
@@ -23,6 +24,7 @@ const track = (): Track => ({
   badSince: 0,
   goodSince: 0,
   probeAt: 0,
+  hadHealthySession: false,
 })
 const idle = (): RecoveryStatus => ({ phase: 'idle', message: '', attempt: 0 })
 
@@ -91,6 +93,7 @@ export class ConnectionRecovery {
     const t = this.tracks[kind]
     t.badSince = 0
     t.goodSince ||= now
+    t.hadHealthySession = true
     if (now - t.goodSince >= 30000) {
       t.attempts = t.streamAttempts = t.zeroAttempts = 0
     }
@@ -149,15 +152,33 @@ export class ConnectionRecovery {
             const matches = kind === 'daq' ? isDaqPort : isPitotPort
             const before = previous
                 .filter(matches)
-                .map((p) => p.path)
+                .map((p) => `${p.path}:${p.connectionVersion ?? 0}`)
                 .sort()
                 .join(','),
               after = this.inventory
                 .filter(matches)
+                .map((p) => `${p.path}:${p.connectionVersion ?? 0}`)
+                .sort()
+                .join(',')
+            const samePaths =
+              previous
+                .filter(matches)
+                .map((p) => p.path)
+                .sort()
+                .join(',') ===
+              this.inventory
+                .filter(matches)
                 .map((p) => p.path)
                 .sort()
                 .join(',')
-            if (after && before !== after && this.tracks[kind].enabled) {
+            // A new loss after a working session gets a fresh budget. Repeated
+            // failures before a session ever becomes healthy must remain bounded.
+            if (
+              after &&
+              before !== after &&
+              this.tracks[kind].enabled &&
+              (!samePaths || this.tracks[kind].hadHealthySession)
+            ) {
               this.tracks[kind] = track()
               this.set(kind, 'idle', '')
             }

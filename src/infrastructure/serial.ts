@@ -22,10 +22,9 @@ export class SerialRegistry {
   private owners = new Set<BrowserSerialPort>()
   private selectedPitot: BrowserSerialPort | undefined
   private detached = new WeakSet<BrowserSerialPort>()
-  private detachVersions = new WeakMap<BrowserSerialPort, number>()
-  private observedAbsent = new WeakSet<BrowserSerialPort>()
+  private sessionVersions = new WeakMap<BrowserSerialPort, number>()
   private inventoryRevision = 0
-  private scanRevision = 0
+  private refreshing: { revision: number; result: Promise<PortInfo[]> } | null = null
   constructor(private readonly access: () => BrowserSerial | undefined = () => navigator.serial) {}
   private api(): BrowserSerial {
     const serial = this.access()
@@ -42,37 +41,39 @@ export class SerialRegistry {
     const hex = (n: number | undefined) => n?.toString(16).padStart(4, '0').toUpperCase()
     return {
       path: this.handles.get(port)!,
+      connectionVersion: this.sessionVersion(port),
       vendorId: hex(info.usbVendorId),
       productId: hex(info.usbProductId),
     }
   }
-  async refresh(): Promise<PortInfo[]> {
-    const revision = this.inventoryRevision,
-      scan = ++this.scanRevision
-    const discovered = await this.api().getPorts()
-    // A late scan must not erase a newer USB event or a newer completed scan.
-    if (revision !== this.inventoryRevision || scan !== this.scanRevision) return this.list()
-    for (const port of this.handles.keys())
-      if (!discovered.includes(port)) this.observedAbsent.add(port)
-    const ports = discovered.filter((port) => {
-      if (port.connected === false) {
-        this.markDetached(port)
-        return false
-      }
-      // Recover reused handles even if Chrome's connect event was missed. Older
-      // browsers can also prove reappearance by an intervening getPorts() absence.
-      if (port.connected === true || this.observedAbsent.has(port)) this.detached.delete(port)
-      this.observedAbsent.delete(port)
-      return !this.detached.has(port)
+  refresh(): Promise<PortInfo[]> {
+    const revision = this.inventoryRevision
+    if (this.refreshing?.revision === revision) return this.refreshing.result
+    const result = this.scan(revision).finally(() => {
+      if (this.refreshing?.result === result) this.refreshing = null
     })
-    this.available = new Set(ports)
-    ports.forEach((port) => this.register(port))
+    this.refreshing = { revision, result }
+    return result
+  }
+  private async scan(revision: number): Promise<PortInfo[]> {
+    const discovered = await serialDeadline(this.api().getPorts())
+    // A USB event during enumeration invalidates that result. Wait for a fresh
+    // scan instead of returning the previous (possibly empty) inventory.
+    if (revision !== this.inventoryRevision) return this.refresh()
+    const present = new Set(discovered)
+    for (const port of this.available) if (!present.has(port)) this.markDetached(port)
+    this.available = present
+    for (const port of discovered) {
+      // For our USB devices, getPorts() is the current authorized inventory.
+      // A cached SerialPort.connected flag or an old disconnect tombstone must
+      // never veto a device the browser just enumerated.
+      this.detached.delete(port)
+      this.register(port)
+    }
     return this.list()
   }
   list(): PortInfo[] {
-    return [...this.available]
-      .filter((port) => !this.isDetached(port))
-      .map((port) => this.info(port))
+    return [...this.available].map((port) => this.info(port))
   }
   usbEvent(event: Event, connected: boolean): void {
     const candidate = (event as Event & { port?: BrowserSerialPort }).port ?? event.target
@@ -81,7 +82,6 @@ export class SerialRegistry {
     this.inventoryRevision++
     if (connected) {
       this.detached.delete(port)
-      this.observedAbsent.delete(port)
       this.register(port)
     } else {
       this.markDetached(port)
@@ -89,17 +89,17 @@ export class SerialRegistry {
     }
   }
   private markDetached(port: BrowserSerialPort): void {
-    if (!this.detached.has(port)) this.detachVersions.set(port, this.detachVersion(port) + 1)
+    if (!this.detached.has(port)) this.invalidateSession(port)
     this.detached.add(port)
   }
-  detachVersion(port: BrowserSerialPort): number {
-    return this.detachVersions.get(port) ?? 0
+  sessionVersion(port: BrowserSerialPort): number {
+    return this.sessionVersions.get(port) ?? 0
   }
-  observePresence(port: BrowserSerialPort): void {
-    if (port.connected === false) this.markDetached(port)
+  invalidateSession(port: BrowserSerialPort): void {
+    this.sessionVersions.set(port, this.sessionVersion(port) + 1)
   }
   isDetached(port: BrowserSerialPort): boolean {
-    return port.connected === false || (port.connected === undefined && this.detached.has(port))
+    return !this.available.has(port) || this.detached.has(port)
   }
   pitotPorts(): PortInfo[] {
     return this.selectedPitot &&
@@ -168,7 +168,7 @@ export class BrowserSerialTransport implements DaqTransport {
   private closing: Promise<void> | null = null
   private intentionalClose = false
   private opened = false
-  private detachVersion = 0
+  private sessionVersion = 0
   private events: Parameters<DaqTransport['open']>[1] | null = null
   constructor(
     private readonly kind: DeviceKind,
@@ -183,7 +183,7 @@ export class BrowserSerialTransport implements DaqTransport {
       throw Error('Pitot requires 115200 baud')
     const port = this.registry.reserve(options.path, this.kind)
     this.port = port
-    this.detachVersion = this.registry.detachVersion(port)
+    this.sessionVersion = this.registry.sessionVersion(port)
     this.events = events
     this.intentionalClose = false
     this.opening = port
@@ -222,14 +222,14 @@ export class BrowserSerialTransport implements DaqTransport {
         const { value, done } = await this.reader.read()
         if (this.intentionalClose) break
         if (done) {
-          if (this.port) this.registry.observePresence(this.port)
+          if (this.port && !this.intentionalClose) this.registry.invalidateSession(this.port)
           events.close()
           break
         }
         if (value?.length) events.data(value)
       }
     } catch (error) {
-      if (this.port) this.registry.observePresence(this.port)
+      if (this.port && !this.intentionalClose) this.registry.invalidateSession(this.port)
       if (!this.intentionalClose)
         events.error(error instanceof Error ? error : Error(String(error)))
     }
@@ -252,24 +252,33 @@ export class BrowserSerialTransport implements DaqTransport {
       try {
         // Closing during open still closes the eventual handle before it can be reused.
         await this.opening?.catch(() => {})
-        await this.reader?.cancel().catch(() => {})
-        await this.writer?.abort().catch(() => {})
-        await this.reading
-        this.reader?.releaseLock()
-        this.writer?.releaseLock()
-        if (port && this.opened) {
+        const lost = () =>
+          !!port &&
+          (this.registry.isDetached(port) ||
+            this.registry.sessionVersion(port) !== this.sessionVersion)
+        const cleanup = async (operation: Promise<unknown> | undefined, timeout = 1000) => {
+          if (!operation) return
           try {
-            await port.close()
+            await serialDeadline(operation, timeout)
           } catch (error) {
-            // Windows may already have destroyed a physically detached handle.
-            // Its reader/writer locks are released above; it must not stay reserved.
-            if (
-              !this.registry.isDetached(port) &&
-              this.registry.detachVersion(port) === this.detachVersion
-            )
-              throw error
+            if (!lost()) throw error
           }
         }
+        // Retired USB streams can leave abort/cancel promises pending. Bound each
+        // step and release their locks before attempting native close. A healthy
+        // session's failed cleanup remains quarantined, as before.
+        try {
+          await cleanup(this.reader?.cancel().catch(() => {}))
+        } finally {
+          this.reader?.releaseLock()
+        }
+        try {
+          await cleanup(this.writer?.abort().catch(() => {}))
+        } finally {
+          this.writer?.releaseLock()
+        }
+        await cleanup(this.reading ?? undefined)
+        if (port && this.opened) await cleanup(port.close(), 2000)
         if (port) this.registry.release(port)
       } finally {
         // A handle whose close failed stays reserved; never silently share uncertain ownership.
