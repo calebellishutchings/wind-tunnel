@@ -124,6 +124,7 @@ export interface FanState {
   error: string | null
 }
 export interface Snapshot {
+  pitotMap?: import('./pitot-map').PitotMapState
   stingTare?: Record<string, { ready: boolean; reason: string }>
   recovery?: import('./recovery').RecoverySnapshot
   pressureTare?: Record<'sources' | 'array', { ready: boolean; reason: string }>
@@ -177,6 +178,8 @@ export type Action =
   | { type: 'reset-calibration'; channelId: string }
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 export interface TunnelApi {
+  pitotMapAct(action: import('./pitot-map').PitotMapAction): Promise<Result>
+  exportPitotMap(): Promise<Result<string | null>>
   /** Read-only acquisition notifications, independent of the UI refresh timer. */
   subscribeAcquisition?(callback: (snapshot: Snapshot) => void): () => void
   setRecoverySources?(kind: 'pressure' | 'sting', ids: string[]): void

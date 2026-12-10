@@ -60,6 +60,14 @@ Use **Calibration → Import calibration JSON** while the DAQ is disconnected to
 
 Calibration uses `reference = raw × scale + offset` and affects future samples only. Tare requires a fresh valid reading. Bridge inputs are raw counts until calibrated to N; the normal/axial channel assignments remain selectable because the older VI and manual disagree.
 
+## Pitot gradient mapping
+
+**Pitot → Gradient** opens two linked, rotatable 3D surface previews. With the Pitot homed and DAQ acquisition at **10 Hz**, choose **Crude map** (40 mm spacing, 10 × 10 positions, five fresh samples per position) or **Full map** (20 mm spacing, 19 × 19 positions, eight fresh samples per position). Both cover X/Y 0–360 mm in alternating rows. Set the desired airflow before starting; mapping never changes fan output or calibration.
+
+Each move uses the existing end-zone speeds and waits for `M400` and matching `M114` position confirmation before collecting pressure samples. Pressure is averaged at each position; mph is calculated from that mean, the corresponding averaged atmospheric input and the configured room temperature using the existing airspeed calculation. Acquisition alone takes about 50 seconds or 4.8 minutes; motion adds time. Pressure sources, taring, calibration, fan changes and recordings are locked during mapping; existing stop and disconnect commands remain available. Invalid readings, connection loss or a changed measurement context stop the scan rather than fill in missing values. Recovery cannot restart an interrupted map.
+
+**Cancel map**, closing the popup, Escape or clicking its backdrop finishes the current move, clears the partial scan and leaves the Pitot ready without sending an emergency stop. After completion, **Download CSV** saves all averaged pressure and mph points with X/Y coordinates, atmospheric pressure, temperature, sample count and elapsed time. The completed map remains available during this visit; download it before reloading. No firmware, LabVIEW, calibration or motion settings are changed by this feature.
+
 ## Hardware behavior retained
 
 - All **37 channels**: four bridges, four thermocouples, atmospheric pressure, four local differential pressures, and 24 backpack pressures. Literal zeros, signed pressures, NaN/Infinity identity, quality, timestamp rollover, and raw serial monitoring are preserved.

@@ -16,6 +16,8 @@ import { z } from 'zod'
 import { stingCsv, stingSamplesSchema } from '../domain/sting'
 import { ConnectionRecovery } from '../main/connection-recovery'
 import { isDaqPort } from '../shared/daq-device'
+import { PitotMap } from '../main/pitot-map'
+import { pitotMapCsv } from '../domain/pitot-map'
 
 const canceled = (error: unknown) =>
   error instanceof DOMException && ['AbortError', 'NotFoundError'].includes(error.name)
@@ -65,6 +67,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
   const service = new TunnelService(settings, {
     recorder,
     onMeasurements: () => {
+      if (gradient.active) gradient.receive(service.snapshot())
       if (!acquisitionSubscribers.size) return
       const snapshot = currentSnapshot()
       for (const callback of acquisitionSubscribers) {
@@ -88,6 +91,12 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     snapshot: () => service.snapshot(),
     apply: (percent) => service.act({ type: 'fan-output', percent }),
     store: windStore,
+    log: (message) => service.diagnostic('info', message),
+  })
+  const gradient = new PitotMap({
+    snapshot: () => service.snapshot(),
+    move: (action) => service.actPitot(action),
+    changed: () => publish(),
     log: (message) => service.diagnostic('info', message),
   })
   const subscribers = new Set<(snapshot: Snapshot) => void>()
@@ -120,6 +129,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     const snapshot = service.snapshot()
     snapshot.disconnecting ||= shuttingDown
     snapshot.windSpeed = wind.snapshot()
+    snapshot.pitotMap = gradient.snapshot()
     if (recovery) snapshot.recovery = recovery.snapshot()
     return snapshot
   }
@@ -152,6 +162,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     }
   }
   function files<T>(operation: () => Promise<T>): Promise<T> {
+    if (gradient.active) return Promise.reject(Error('Finish or cancel the Pitot map first.'))
     if (fileOperation) return Promise.reject(Error('Finish the current file operation first'))
     if (shuttingDown) return Promise.reject(Error('Disconnect is in progress'))
     fileOperation = true
@@ -223,6 +234,50 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     )
   }
   const api: TunnelApi = {
+    pitotMapAct: (action) =>
+      result(async () => {
+        if (action.type === 'cancel') return gradient.cancel()
+        const options = z
+          .object({
+            type: z.literal('start'),
+            mode: z.enum(['crude', 'full']),
+            channelId: z.string(),
+          })
+          .strict()
+          .parse(action)
+        if (
+          shuttingDown ||
+          fileOperation ||
+          hardwareRequests > 0 ||
+          wind.active ||
+          recovery?.isRecovering('daq') ||
+          recovery?.isRecovering('pitot')
+        )
+          throw Error('Wait for the current connection, calibration, or file operation to finish.')
+        // Include recovery/recording interlocks in the start check as well as live acquisition.
+        const session = currentSnapshot()
+        if (session.recording.active) throw Error('Finish the recording before mapping.')
+        gradient.start(options.mode, options.channelId)
+      }),
+    exportPitotMap: () =>
+      result(() =>
+        files(async () => {
+          const csv = pitotMapCsv(gradient.snapshot())
+          const name = `wind-tunnel-gradient-${new Date().toISOString().replaceAll(':', '-')}.csv`
+          let handle: SaveFileHandle
+          try {
+            handle = await chooseFile(name, 'csv')
+          } catch (error) {
+            if (canceled(error)) return null
+            throw error
+          }
+          async function* data() {
+            yield csv
+          }
+          await save(handle, data())
+          return name
+        }),
+      ),
     setRecoverySources(kind, ids) {
       if (
         ids.length !== 2 ||
@@ -232,6 +287,12 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
         )
       )
         return
+      if (
+        kind === 'pressure' &&
+        gradient.active &&
+        JSON.stringify(ids) !== JSON.stringify(monitored.pressure)
+      )
+        gradient.interrupt('Pressure sources changed; start a new map.')
       monitored[kind] = [...new Set(ids)]
     },
     exportStingSamples: (rows) =>
@@ -255,6 +316,11 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       ),
     windAct(action) {
       return result(async () => {
+        if (gradient.active) {
+          if (action.type === 'fan-speed' && action.mph === 0)
+            gradient.interrupt('Mapping stopped by the zero-speed command.')
+          else throw Error('Finish or cancel the Pitot map before changing speed or calibration.')
+        }
         if (shuttingDown) throw Error('Disconnect is in progress')
         if (action.type === 'wind-calibration-stop') {
           await wind.cancel()
@@ -360,6 +426,20 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       }
     },
     act(action) {
+      if (gradient.active) {
+        if (
+          action.type === 'emergency-stop' ||
+          action.type === 'daq-disconnect' ||
+          (action.type === 'fan-output' && action.percent === 0)
+        )
+          gradient.interrupt('Mapping stopped by a stop or disconnect command.')
+        else
+          return result(async () => {
+            throw Error(
+              'Finish or cancel the Pitot map before changing instrument settings or fan output.',
+            )
+          })
+      }
       if (action.type === 'daq-connect') {
         recovery?.manual('daq', true)
         recovery?.acquisition(true)
@@ -405,6 +485,14 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       })
     },
     pitotAct(action) {
+      if (gradient.active) {
+        if (action.type === 'stop' || action.type === 'disconnect')
+          gradient.interrupt('Mapping stopped because the Pitot was stopped or disconnected.')
+        else
+          return result(async () => {
+            throw Error('Finish or cancel the Pitot map first.')
+          })
+      }
       if (action.type === 'disconnect' || action.type === 'stop') {
         connectionRevision++
         recovery?.manual('pitot', false)
@@ -445,6 +533,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     },
     requestPort(kind) {
       return result(async () => {
+        if (gradient.active) throw Error('Finish or cancel the Pitot map before choosing a port.')
         if (shuttingDown) throw Error('Disconnect is in progress')
         try {
           const port = await serialRegistry.request(kind)
@@ -503,6 +592,7 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
     listRecordings: () => result(() => recorder.storage.list()),
     disconnect() {
       if (shutdown) return shutdown
+      gradient.interrupt('Mapping stopped by Disconnect.')
       recovery?.manual('daq', false)
       recovery?.manual('pitot', false)
       allDisconnected = true
@@ -599,7 +689,8 @@ export async function createBrowserRuntime(): Promise<TunnelApi> {
       const ports = await serialRegistry.refresh()
       return [...ports.filter(isDaqPort), ...serialRegistry.pitotPorts()]
     },
-    paused: () => shuttingDown || fileOperation || hardwareRequests > 0 || wind.active,
+    paused: () =>
+      shuttingDown || fileOperation || hardwareRequests > 0 || wind.active || gradient.active,
     blocked: (kind) =>
       kind === 'daq' ? service.automaticRecoveryBlock() : service.pitot.automaticRecoveryBlock(),
     connectDaq: (port, reopen) =>

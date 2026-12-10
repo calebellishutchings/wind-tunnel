@@ -15,6 +15,7 @@ import { ChannelTable } from './views/Measurements'
 import { PressureArray, PressureGraphs } from './views/Pressure'
 import { Home, HomeSettings, RecordIcon, targetError } from './views/Home'
 import { SettingsDialog } from './components/SettingsDialog'
+import { GradientIcon, PitotGradientDialog } from './components/PitotGradientDialog'
 import { Toast } from './components/Toast'
 import { Turbine } from './components/Turbine'
 import { LiveFan, type FanTarget } from '../../domain/live-fan'
@@ -62,6 +63,7 @@ export function App() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [modal, setModal] = useState<'DAQ' | 'Page' | null>(null)
+  const [gradientOpen, setGradientOpen] = useState(false)
   const [pageSettingsHost, setPageSettingsHost] = useState<HTMLDivElement | null>(null)
   const [settingsTab, setSettingsTab] = useState('General')
   const [appliedTarget, setAppliedTarget] = useState<FanTarget | null>(null)
@@ -499,6 +501,12 @@ export function App() {
                 <Settings size={18} />
                 Settings
               </button>
+              {page === 'Pitot' && (
+                <button onClick={() => setGradientOpen(true)}>
+                  <GradientIcon />
+                  Gradient
+                </button>
+              )}
               <button
                 disabled={
                   pending ||
@@ -610,6 +618,13 @@ export function App() {
           capture={recording.review}
           onClose={() => recording.setOpen(false)}
           discard={recording.discard}
+        />
+      )}
+      {gradientOpen && (
+        <PitotGradientDialog
+          snapshot={s}
+          channelId={settings.sources.pitot}
+          onClose={() => setGradientOpen(false)}
         />
       )}
       {modal && (
