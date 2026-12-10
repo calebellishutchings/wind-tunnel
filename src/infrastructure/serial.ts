@@ -20,6 +20,7 @@ export class SerialRegistry {
   private handles = new Map<BrowserSerialPort, string>()
   private available = new Set<BrowserSerialPort>()
   private owners = new Set<BrowserSerialPort>()
+  private removalListeners = new Map<BrowserSerialPort, Set<() => void>>()
   private selectedPitot: BrowserSerialPort | undefined
   private detached = new WeakSet<BrowserSerialPort>()
   private sessionVersions = new WeakMap<BrowserSerialPort, number>()
@@ -84,13 +85,25 @@ export class SerialRegistry {
       this.detached.delete(port)
       this.register(port)
     } else {
-      this.markDetached(port)
+      this.markDetached(port, true)
       this.available.delete(port)
     }
   }
-  private markDetached(port: BrowserSerialPort): void {
+  private markDetached(port: BrowserSerialPort, notify = false): void {
     if (!this.detached.has(port)) this.invalidateSession(port)
     this.detached.add(port)
+    // Only a native disconnect event proactively retires an owner. A discovery
+    // result alone must not tear down a working acquisition or motion session.
+    if (notify) for (const callback of this.removalListeners.get(port) ?? []) callback()
+  }
+  onRemoval(port: BrowserSerialPort, callback: () => void): () => void {
+    let callbacks = this.removalListeners.get(port)
+    if (!callbacks) this.removalListeners.set(port, (callbacks = new Set()))
+    callbacks.add(callback)
+    return () => {
+      callbacks.delete(callback)
+      if (!callbacks.size) this.removalListeners.delete(port)
+    }
   }
   sessionVersion(port: BrowserSerialPort): number {
     return this.sessionVersions.get(port) ?? 0
@@ -170,6 +183,7 @@ export class BrowserSerialTransport implements DaqTransport {
   private opened = false
   private sessionVersion = 0
   private events: Parameters<DaqTransport['open']>[1] | null = null
+  private stopWatchingRemoval: (() => void) | null = null
   constructor(
     private readonly kind: DeviceKind,
     private readonly registry = serialRegistry,
@@ -186,6 +200,9 @@ export class BrowserSerialTransport implements DaqTransport {
     this.sessionVersion = this.registry.sessionVersion(port)
     this.events = events
     this.intentionalClose = false
+    this.stopWatchingRemoval = this.registry.onRemoval(port, () => {
+      if (!this.intentionalClose) events.close()
+    })
     this.opening = port
       .open({
         baudRate: options.baudRate,
@@ -247,6 +264,8 @@ export class BrowserSerialTransport implements DaqTransport {
   close(): Promise<void> {
     if (this.closing) return serialDeadline(this.closing)
     this.intentionalClose = true
+    this.stopWatchingRemoval?.()
+    this.stopWatchingRemoval = null
     const port = this.port
     this.closing = (async () => {
       try {

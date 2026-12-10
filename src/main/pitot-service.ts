@@ -40,6 +40,8 @@ export class PitotService {
   private motionPossible = false
   private recoveryBlock: string | null = null
   private probing: Promise<void> | null = null
+  private closing: Promise<void> | null = null
+  private lossStop: Promise<void> | null = null
   constructor(
     private readonly options: Options = {},
     private readonly diagnostic: (message: string) => void = () => {},
@@ -366,6 +368,7 @@ export class PitotService {
     ]
   }
   private lost(error: Error): void {
+    const transport = this.transport
     ++this.generation
     this.state.status = 'fault'
     this.state.homed = false
@@ -377,7 +380,24 @@ export class PitotService {
       this.pending.reject(error)
       this.pending = null
     }
-    if (this.motionPossible) void this.stop().catch(() => {})
+    const retire = () => {
+      if (this.transport !== transport) return
+      // Do not wait for discovery/recovery to find the port again. Windows/Chrome
+      // can keep a retired CH340 handle unavailable until its old session closes.
+      void this.closeTransport().catch((failure: unknown) => {
+        this.diagnostic(`Pitot USB cleanup failed: ${String(failure)}`)
+      })
+    }
+    if (this.motionPossible) {
+      // Preserve the existing emergency-stop attempt and power-cycle interlock.
+      // Its bounded write finishes before the stream locks/native port are closed.
+      const stopping = this.stop().catch(() => {})
+      this.lossStop = stopping
+      void stopping.finally(() => {
+        if (this.lossStop === stopping) this.lossStop = null
+        retire()
+      })
+    } else retire()
   }
   async stop(): Promise<void> {
     ++this.generation
@@ -399,9 +419,11 @@ export class PitotService {
     // Emergency parser is verified before motion. Bypass the normal command/ack path.
     await this.transport.write(utf8('M112\n'))
   }
-  private async closeTransport(): Promise<void> {
+  private closeTransport(): Promise<void> {
+    if (this.closing) return this.closing
     ++this.generation
     const transport = this.transport
+    const stopping = this.lossStop
     this.transport = null
     this.verified = false
     this.state.homed = false
@@ -412,7 +434,14 @@ export class PitotService {
       this.pending.reject(Error('Pitot disconnected'))
       this.pending = null
     }
-    await transport?.close()
+    const closing = Promise.resolve()
+      .then(() => stopping)
+      .then(() => transport?.close())
+      .finally(() => {
+        if (this.closing === closing) this.closing = null
+      })
+    this.closing = closing
+    return closing
   }
   async disconnect(): Promise<void> {
     try {
