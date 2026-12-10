@@ -1,12 +1,14 @@
-import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
+import { useId } from 'react'
+import { visibleTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
 export interface TrendPoint {
   at: number
   value: number | null
 }
 export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: string }) {
+  const clipId = useId()
   const last = Date.now(),
     first = last - SENSOR_TREND_WINDOW_MS
-  points = recentTrendPoints(points, last)
+  points = visibleTrendPoints(points, last)
   const values = points.flatMap((p) => (p.value !== null ? [p.value] : []))
   const min = values.length ? Math.min(...values) : 0
   const max = values.length ? Math.max(...values) : 10
@@ -17,7 +19,8 @@ export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: strin
   const y = (value: number) => 224 - ((value - low) / (high - low)) * 202
   let penDown = false
   const path = points
-    .map((point) => {
+    .map((point, index) => {
+      if (index && point.at - points[index - 1]!.at > 2000) penDown = false
       if (point.value === null) {
         penDown = false
         return ''
@@ -36,6 +39,11 @@ export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: strin
         data-window-ms={SENSOR_TREND_WINDOW_MS}
         aria-label={`Live trend in ${unit}, ${points.length} display updates`}
       >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x="95" y="22" width="750" height="202" />
+          </clipPath>
+        </defs>
         {[0, 1, 2, 3, 4].map((tick) => {
           const value = low + ((high - low) * tick) / 4
           return (
@@ -47,7 +55,7 @@ export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: strin
             </g>
           )
         })}
-        <path d={path} className="trend-line" />
+        <path d={path} className="trend-line" clipPath={`url(#${clipId})`} />
         {[0, 1, 2, 3, 4].map((tick) => (
           <text key={tick} x={95 + tick * 187.5} y="252" textAnchor="middle">
             {Math.round(((last - first) / 1000) * (1 - tick / 4))}s ago

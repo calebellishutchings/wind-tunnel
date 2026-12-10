@@ -33,7 +33,7 @@ import type { OperatorSettings } from '../../shared/operator'
 import { snapshotAirspeed } from '../../domain/measurements'
 import type { PitotAction } from '../../shared/pitot'
 import { StingPage, loadAxes } from './views/Sting'
-import { recentTrendPoints } from '../../domain/trend-window'
+import { retainTrendPoints } from '../../domain/trend-window'
 import { useAnemometer, AnemometerSettings } from './views/Anemometer'
 
 type Page =
@@ -188,7 +188,7 @@ export function App() {
           const points = previous.at(-1)?.version === version ? previous : []
           if (points.at(-1)?.at === m.receivedAt) continue
           changed[m.channelId] = [
-            ...recentTrendPoints(points, m.receivedAt).slice(-1999),
+            ...retainTrendPoints(points, m.receivedAt).slice(-1999),
             { at: m.receivedAt, value: m.quality === 'good' ? m.value : null, version },
           ]
         }
@@ -202,7 +202,7 @@ export function App() {
           const points = old[m.channelId] ?? []
           if (points.at(-1)?.at === m.receivedAt) continue
           changed[m.channelId] = [
-            ...recentTrendPoints(points, m.receivedAt).slice(-1998),
+            ...retainTrendPoints(points, m.receivedAt).slice(-1998),
             ...(points.length && points.at(-1)?.version !== m.calibrationVersion
               ? [{ at: m.receivedAt - 0.01, value: null, version: m.calibrationVersion }]
               : []),
@@ -228,10 +228,10 @@ export function App() {
       }
       setSpeedHistory((old) => ({
         pitot: added.pitot
-          ? [...old.pitot.filter((p) => p.at >= next.at - 300000).slice(-5999), added.pitot]
+          ? [...retainTrendPoints(old.pitot, next.at, 300000).slice(-5999), added.pitot]
           : old.pitot,
         ring: added.ring
-          ? [...old.ring.filter((p) => p.at >= next.at - 300000).slice(-5999), added.ring]
+          ? [...retainTrendPoints(old.ring, next.at, 300000).slice(-5999), added.ring]
           : old.ring,
       }))
       setHistory((old) => {
@@ -240,7 +240,7 @@ export function App() {
           const points = old[id] ?? []
           if (points.at(-1)?.at === measurement.receivedAt) continue
           changed[id] = [
-            ...recentTrendPoints(points, measurement.receivedAt).slice(-1999),
+            ...retainTrendPoints(points, measurement.receivedAt).slice(-1999),
             {
               at: measurement.receivedAt,
               value: measurement.quality === 'stale' ? null : measurement.raw,

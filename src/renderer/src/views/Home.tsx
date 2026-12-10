@@ -1,6 +1,6 @@
 import { channelLabel } from '../../../shared/model'
 import type { Anemometer } from './Anemometer'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react'
 import { Check, OctagonX, Settings } from 'lucide-react'
 import type { FanTarget } from '../../../domain/live-fan'
 import { CHANNELS, type Snapshot, type Action, type Result } from '../../../shared/model'
@@ -9,6 +9,7 @@ import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measu
 import { percentForMph, windProfileCompatible } from '../../../domain/wind-speed'
 import { Panel, format } from '../components/ui'
 import type { TrendPoint } from '../TrendChart'
+import { visibleTrendPoints } from '../../../domain/trend-window'
 import { AcquisitionPanel } from './AcquisitionPanel'
 import { WindCalibrationPanel } from './WindCalibration'
 
@@ -303,6 +304,7 @@ export function SpeedChart({
   connected: boolean
   unit: OperatorSettings['unit']
 }) {
+  const clipId = useId()
   const host = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 640, height: 360 })
   useLayoutEffect(() => {
@@ -333,7 +335,7 @@ export function SpeedChart({
         aria-label={`Wind speed over the last ${seconds} seconds`}
       >
         <defs>
-          <clipPath id="speed-clip">
+          <clipPath id={clipId}>
             <rect x={left} y={top} width={Math.max(1, right - left)} height={bottom - top} />
           </clipPath>
         </defs>
@@ -383,7 +385,7 @@ export function SpeedChart({
             : []),
         ].map(({ kind, points: sourcePoints, gap }) => {
           let down = false
-          const points = sourcePoints.filter((p) => p.at >= at - seconds * 1000 && p.at <= at)
+          const points = visibleTrendPoints(sourcePoints, at, seconds * 1000, gap)
           const path = points
             .map((p, i) => {
               if (p.value === null || (i > 0 && p.at - points[i - 1]!.at > gap)) down = false
@@ -398,7 +400,7 @@ export function SpeedChart({
               key={kind}
               d={path}
               className={`speed-trace ${kind}`}
-              clipPath="url(#speed-clip)"
+              clipPath={`url(#${clipId})`}
             />
           )
         })}

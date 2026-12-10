@@ -1,5 +1,6 @@
+import { useId } from 'react'
 import type { TrendPoint } from './TrendChart'
-import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
+import { visibleTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../domain/trend-window'
 export interface PlotSeries {
   id: string
   label: string
@@ -9,9 +10,10 @@ export interface PlotSeries {
 export const seriesColor = (index: number): string =>
   `hsl(${(index * 137.508 + 165) % 360} 64% 38%)`
 export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: string }) {
+  const clipId = useId()
   const last = Date.now(),
     first = last - SENSOR_TREND_WINDOW_MS
-  series = series.map((item) => ({ ...item, points: recentTrendPoints(item.points, last) }))
+  series = series.map((item) => ({ ...item, points: visibleTrendPoints(item.points, last) }))
   const points = series.flatMap((s) => s.points)
   const values = points.flatMap((p) =>
     p.value !== null && Number.isFinite(p.value) ? [p.value] : [],
@@ -26,7 +28,8 @@ export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: 
   const path = (data: TrendPoint[]) => {
     let pen = false
     return data
-      .map((p) => {
+      .map((p, index) => {
+        if (index && p.at - data[index - 1]!.at > 2000) pen = false
         if (p.value === null) {
           pen = false
           return ''
@@ -46,6 +49,11 @@ export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: 
         data-window-ms={SENSOR_TREND_WINDOW_MS}
         aria-label={`${series.length} sensor trends in ${unit}`}
       >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x="95" y="22" width="750" height="202" />
+          </clipPath>
+        </defs>
         {[0, 1, 2, 3, 4].map((t) => {
           const v = low + ((high - low) * t) / 4
           return (
@@ -61,6 +69,7 @@ export function MultiTrendChart({ series, unit }: { series: PlotSeries[]; unit: 
           <path
             key={s.id}
             d={path(s.points)}
+            clipPath={`url(#${clipId})`}
             fill="none"
             stroke={s.color}
             strokeWidth="2"

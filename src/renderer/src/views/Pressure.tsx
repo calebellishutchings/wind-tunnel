@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { CHANNELS, channelLabel, type Snapshot } from '../../../shared/model'
 import { Panel, format, valid } from '../components/ui'
 import { PressureGrid } from './Measurements'
 import { seriesColor, type PlotSeries } from '../MultiTrendChart'
 import type { TrendPoint } from '../TrendChart'
-import { recentTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../../domain/trend-window'
+import { visibleTrendPoints, SENSOR_TREND_WINDOW_MS } from '../../../domain/trend-window'
 import { snapshotAirspeed, speedIn, airspeedStatus } from '../../../domain/measurements'
 import type { AirspeedSources } from '../../../shared/operator'
 
@@ -236,6 +236,7 @@ export function PressureTrend({
   unit: string
   label: string
 }) {
+  const clipId = useId()
   const host = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 400, height: 280 })
   useLayoutEffect(() => {
@@ -252,7 +253,7 @@ export function PressureTrend({
   const { width, height } = size
   const last = Date.now(),
     first = last - SENSOR_TREND_WINDOW_MS
-  series = series.map((item) => ({ ...item, points: recentTrendPoints(item.points, last) }))
+  series = series.map((item) => ({ ...item, points: visibleTrendPoints(item.points, last) }))
   const small = height < 120
   const left = small ? 6 : width < 240 ? 38 : 52,
     right = Math.max(left + 1, width - 16),
@@ -280,6 +281,11 @@ export function PressureTrend({
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="xMidYMid meet"
       >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={left} y={top} width={right - left} height={bottom - top} />
+          </clipPath>
+        </defs>
         <rect x={left} y={top} width={right - left} height={bottom - top} fill="#f9fafc" />
         {!small && (
           <text x="8" y="15">
@@ -328,7 +334,16 @@ export function PressureTrend({
               return segment
             })
             .join(' ')
-          return <path key={s.id} d={d} fill="none" stroke={s.color} strokeWidth="1.6" />
+          return (
+            <path
+              key={s.id}
+              d={d}
+              fill="none"
+              stroke={s.color}
+              strokeWidth="1.6"
+              clipPath={`url(#${clipId})`}
+            />
+          )
         })}
         {!finite.length && !small && (
           <text x={(left + right) / 2} y={(top + bottom) / 2} textAnchor="middle">

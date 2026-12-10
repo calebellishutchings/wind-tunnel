@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { Bluetooth, Link, Unlink } from 'lucide-react'
 import { Panel, format } from '../components/ui'
 import { speedIn } from '../../../domain/measurements'
+import { retainTrendPoints } from '../../../domain/trend-window'
 import type { OperatorSettings } from '../../../shared/operator'
 
 const readingSchema = z.object({
@@ -18,6 +19,14 @@ const messageSchema = z.union([
   z.object({ type: z.literal('status'), connected: z.boolean(), ever_seen: z.boolean() }),
 ])
 const BRIDGE_ORIGIN = 'http://127.0.0.1:8765'
+const retainReadings = (rows: Reading[], now: number) =>
+  retainTrendPoints(
+    rows
+      .map((reading) => ({ at: Date.parse(reading.timestamp), reading }))
+      .sort((a, b) => a.at - b.at),
+    now,
+    300000,
+  ).map((entry) => entry.reading)
 export function useAnemometer() {
   const stream = useRef<EventSource | null>(null)
   const [listenerOpen, setListenerOpen] = useState(false)
@@ -43,7 +52,7 @@ export function useAnemometer() {
       const at = Date.now()
       setNow(at)
       setReadings((old) => {
-        const recent = old.filter((reading) => Date.parse(reading.timestamp) >= at - 300000)
+        const recent = retainReadings(old, at)
         return recent.length === old.length ? old : recent
       })
     }, 1000)
@@ -89,11 +98,7 @@ export function useAnemometer() {
             throw Error('Reading timestamp is in the future')
           setNow(Date.now())
           setStatus(`Receiving ${message.device_name} · ${message.rssi_dbm} dBm`)
-          setReadings((old) =>
-            [...old.filter((r) => Date.parse(r.timestamp) >= Date.now() - 300000), message].slice(
-              -2000,
-            ),
-          )
+          setReadings((old) => retainReadings([...old, message], Date.now()).slice(-2000))
         } else {
           setStatus(
             message.connected
@@ -121,8 +126,8 @@ export function useAnemometer() {
   }
   const visibleReadings = useMemo(
     () =>
-      readings
-        .filter((r) => Date.parse(r.timestamp) >= now - 300000 && Date.parse(r.timestamp) <= now)
+      retainReadings(readings, now)
+        .filter((r) => Date.parse(r.timestamp) <= now)
         .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)),
     [readings, now],
   )
